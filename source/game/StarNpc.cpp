@@ -171,8 +171,8 @@ ClientEntityMode Npc::clientEntityMode() const {
   return m_clientEntityMode;
 }
 
-void Npc::init(World* world, EntityId entityId, EntityMode mode) {
-  Entity::init(world, entityId, mode);
+void Npc::init(World* world, EntityId entityId, EntityMode mode, ConnectionId originConnection) {
+  Entity::init(world, entityId, mode, originConnection);
   m_movementController->init(world);
   m_movementController->setIgnorePhysicsEntities({entityId});
   m_statusController->init(this, m_movementController.get());
@@ -190,13 +190,12 @@ void Npc::init(World* world, EntityId entityId, EntityMode mode) {
     m_scriptComponent.addCallbacks("config",
         LuaBindings::makeConfigCallbacks([this](String const& name, Json const& def)
             { return m_npcVariant.scriptConfig.query(name, def); }));
-    m_scriptComponent.addCallbacks("entity", LuaBindings::makeEntityCallbacks(this));
     m_scriptComponent.addCallbacks("status", LuaBindings::makeStatusControllerCallbacks(m_statusController.get()));
     m_scriptComponent.addCallbacks("behavior", LuaBindings::makeBehaviorCallbacks(&m_behaviors));
     m_scriptComponent.addCallbacks("songbook", LuaBindings::makeSongbookCallbacks(m_songbook.get()));
     m_scriptComponent.addCallbacks("animator", LuaBindings::makeNetworkedAnimatorCallbacks(humanoid()->networkedAnimator()));
     m_scriptComponent.addActorMovementCallbacks(m_movementController.get());
-    m_scriptComponent.init(world);
+    m_scriptComponent.init(this);
   }
   if (world->isClient()) {
     m_scriptedAnimator.setScripts(humanoid()->animationScripts());
@@ -207,8 +206,7 @@ void Npc::init(World* world, EntityId entityId, EntityMode mode) {
     m_scriptedAnimator.addCallbacks("config",
         LuaBindings::makeConfigCallbacks([this](String const& name, Json const& def)
             { return m_npcVariant.scriptConfig.query(name, def); }));
-    m_scriptedAnimator.addCallbacks("entity", LuaBindings::makeEntityCallbacks(this));
-    m_scriptedAnimator.init(world);
+    m_scriptedAnimator.init(this);
   }
 
 }
@@ -219,7 +217,6 @@ void Npc::uninit() {
     m_scriptComponent.uninit();
     m_scriptComponent.removeCallbacks("npc");
     m_scriptComponent.removeCallbacks("config");
-    m_scriptComponent.removeCallbacks("entity");
     m_scriptComponent.removeCallbacks("status");
     m_scriptComponent.removeCallbacks("behavior");
     m_scriptComponent.removeCallbacks("songbook");
@@ -230,7 +227,6 @@ void Npc::uninit() {
     m_scriptedAnimator.uninit();
     m_scriptedAnimator.removeCallbacks("animationConfig");
     m_scriptedAnimator.removeCallbacks("config");
-    m_scriptedAnimator.removeCallbacks("entity");
   }
   m_tools->uninit();
   m_statusController->uninit();
@@ -383,9 +379,13 @@ void Npc::destroy(RenderCallback* renderCallback) {
 
   if (isMaster() && !m_dropPools.get().empty()) {
     auto treasureDatabase = Root::singleton().treasureDatabase();
-    for (auto const& treasureItem :
-        treasureDatabase->createTreasure(staticRandomFrom(m_dropPools.get(), m_npcVariant.seed), m_npcVariant.level))
-      world()->addEntity(ItemDrop::createRandomizedDrop(treasureItem, position()));
+    try {
+      for (auto const& treasureItem :
+          treasureDatabase->createTreasure(staticRandomFrom(m_dropPools.get(), m_npcVariant.seed), m_npcVariant.level))
+        world()->addEntity(ItemDrop::createRandomizedDrop(treasureItem, position()),originConnection());
+    } catch (StarException const& e) {
+      Logger::warn("Failed to create treasure for NPC '{}': {}", npcType(), outputException(e, false));
+    }
   }
 
   if (renderCallback && m_deathParticleBurst.get())
@@ -508,6 +508,8 @@ void Npc::render(RenderCallback* renderCallback) {
   if (auto loungeAnchor = as<LoungeAnchor>(m_movementController->entityAnchor()))
     renderLayer = loungeAnchor->loungeRenderLayer;
 
+  renderCallback->addDrawables(m_statusController->backDrawables(), renderLayer);
+  
   m_tools->setupHumanoidHandItemDrawables(*humanoid());
 
   DirectivesGroup humanoidDirectives;
@@ -529,7 +531,7 @@ void Npc::render(RenderCallback* renderCallback) {
   renderCallback->addParticles(m_humanoidDynamicTarget.pullNewParticles());
   renderCallback->addAudios(m_humanoidDynamicTarget.pullNewAudios());
 
-  renderCallback->addDrawables(m_statusController->drawables(), renderLayer);
+  renderCallback->addDrawables(m_statusController->frontDrawables(), renderLayer);
   renderCallback->addParticles(m_statusController->pullNewParticles());
   renderCallback->addAudios(m_statusController->pullNewAudios());
 
@@ -671,7 +673,7 @@ LuaCallbacks Npc::makeNpcCallbacks() {
 
   callbacks.registerCallback("toAbsolutePosition", [this](Vec2F const& p) { return getAbsolutePosition(p); });
 
-  callbacks.registerCallback("species", [this]() { return m_npcVariant.species; });
+  callbacks.registerCallback("species", [this]() { return humanoid()->identity().species; });
 
   callbacks.registerCallback("gender", [this]() { return GenderNames.getRight(humanoid()->identity().gender); });
 
@@ -1129,8 +1131,8 @@ List<LightSource> Npc::lightSources() const {
   return lights;
 }
 
-Maybe<Json> Npc::receiveMessage(ConnectionId sendingConnection, String const& message, JsonArray const& args) {
-  Maybe<Json> result = m_scriptComponent.handleMessage(message, world()->connection() == sendingConnection, args);
+Maybe<ChainableJsonMessageResponse> Npc::receiveMessage(ConnectionId sendingConnection, String const& message, JsonArray const& args) {
+  Maybe<ChainableJsonMessageResponse> result = m_scriptComponent.handleMessage(message, world()->connection() == sendingConnection, args);
   if (!result)
     result = m_statusController->receiveMessage(message, world()->connection() == sendingConnection, args);
   return result;
@@ -1454,6 +1456,7 @@ void Npc::refreshHumanoidParameters() {
   }else {
     m_npcVariant.humanoidParameters = m_netHumanoid.netElements().last()->humanoidParameters();
   }
+  m_npcVariant.species = m_npcVariant.humanoidIdentity.species;
 
   auto armor = m_armor->diskStore();
   m_armor->reset();
@@ -1474,7 +1477,6 @@ void Npc::refreshHumanoidParameters() {
       m_scriptedAnimator.uninit();
       m_scriptedAnimator.removeCallbacks("animationConfig");
       m_scriptedAnimator.removeCallbacks("config");
-      m_scriptedAnimator.removeCallbacks("entity");
 
       m_scriptedAnimator.setScripts(humanoid()->animationScripts());
       m_scriptedAnimator.addCallbacks("animationConfig", LuaBindings::makeScriptedAnimatorCallbacks(humanoid()->networkedAnimator(),
@@ -1484,8 +1486,7 @@ void Npc::refreshHumanoidParameters() {
       m_scriptedAnimator.addCallbacks("config",
           LuaBindings::makeConfigCallbacks([this](String const& name, Json const& def)
               { return m_npcVariant.scriptConfig.query(name, def); }));
-      m_scriptedAnimator.addCallbacks("entity", LuaBindings::makeEntityCallbacks(this));
-      m_scriptedAnimator.init(world());
+      m_scriptedAnimator.init(this);
     }
   }
 }
