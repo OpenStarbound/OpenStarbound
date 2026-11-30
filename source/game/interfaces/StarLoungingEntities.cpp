@@ -112,7 +112,7 @@ void LoungeableEntity::setupLoungePositions(float timeout, float heartbeat, Json
   }
 }
 
-void LoungeableEntity::setupLoungeNetStates(NetElementTopGroup * netGroup, uint8_t minimumVersion) {
+void LoungeableEntity::setupLoungeNetStates(NetElementGroup * netGroup, uint8_t minimumVersion) {
   loungePositions()->sortByKey();
   for (auto& p : *loungePositions()) {
     p.second.setupNetStates(netGroup, minimumVersion);
@@ -353,7 +353,7 @@ LoungeableEntity::LoungePositionConfig::LoungePositionConfig(Json config){
   dismountable.set(config.getBool("dismountable", true));
 }
 
-void LoungeableEntity::LoungePositionConfig::setupNetStates(NetElementTopGroup * netGroup, uint8_t minimumVersion){
+void LoungeableEntity::LoungePositionConfig::setupNetStates(NetElementGroup * netGroup, uint8_t minimumVersion){
   enabled.setCompatibilityVersion(minimumVersion);
   netGroup->addNetElement(&enabled);
   orientation.setCompatibilityVersion(minimumVersion);
