@@ -353,6 +353,12 @@ LuaMethods<EntityContext> LuaUserDataMethods<EntityContext>::make() {
             return mobile->movementController()->collisionPoly();
         return {};
     });
+    methods.registerMethod("collisionArea", [&](EntityContext const& context) -> Maybe<float> {
+        auto const& entity = context.entity;
+        if (auto mobile = as<MobileEntity>(entity))
+            return mobile->movementController()->collisionPoly().convexArea();
+        return {};
+    });
     methods.registerMethod("collisionBody", [&](EntityContext const& context) -> Maybe<PolyF> {
         auto const& entity = context.entity;
         if (auto mobile = as<MobileEntity>(entity))
