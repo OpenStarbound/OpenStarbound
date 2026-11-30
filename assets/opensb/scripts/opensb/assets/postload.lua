@@ -82,3 +82,42 @@ for _, path in ipairs(assets.scan("/humanoid/", "cosmetic.animation")) do
     end
     assets.add(path, sb.printJson(merged))
 end
+
+-- defining cinematic paths for installed species in new tables for cinematics
+local clientConfig = assets.json("/client.config")
+local clientConfigPatch = {
+  speciesIntroCinematic = {},
+  speciesWarpCinematic = {},
+  speciesDeployCinematic = {},
+  speciesRespawnCinematic = {},
+}
+local function validateSpeciesCinematicPath(species, basePath)
+  local path = basePath:gsub("<species>", species)
+  if path == "" then 
+    return ""
+  elseif not assets.exists(path) then
+    sb.logWarn("Species '%s' cinematic '%s' does not exist.", species, path)
+    return ""
+  end
+  return path
+end
+for _, path in ipairs(assets.byExtension("species")) do
+  local speciesConfig = assets.json(path)
+  if not clientConfig.speciesIntroCinematic[speciesConfig.kind] then
+    clientConfigPatch.speciesIntroCinematic[speciesConfig.kind] = validateSpeciesCinematicPath(speciesConfig.kind, clientConfig.introCinematic)
+  end
+  if not clientConfig.speciesWarpCinematic[speciesConfig.kind] then
+    clientConfigPatch.speciesWarpCinematic[speciesConfig.kind] = validateSpeciesCinematicPath(speciesConfig.kind, clientConfig.warpCinematic)
+  end
+  if not clientConfig.speciesDeployCinematic[speciesConfig.kind] then
+    clientConfigPatch.speciesDeployCinematic[speciesConfig.kind] = validateSpeciesCinematicPath(speciesConfig.kind, clientConfig.deployCinematic)
+  end
+  if not clientConfig.speciesRespawnCinematic[speciesConfig.kind] then
+    clientConfigPatch.speciesRespawnCinematic[speciesConfig.kind] = {
+      casual = validateSpeciesCinematicPath(speciesConfig.kind, clientConfig.respawnCinematic:gsub("<mode>", "casual")),
+      survival = validateSpeciesCinematicPath(speciesConfig.kind, clientConfig.respawnCinematic:gsub("<mode>", "survival")),
+      hardcore = ""
+    }
+  end
+end
+assets.add("/client.config.patch", sb.printJson(clientConfigPatch))
