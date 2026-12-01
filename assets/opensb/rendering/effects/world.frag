@@ -115,10 +115,13 @@ vec3 samplePathTracedLight(vec2 screenUv) {
     float l = dot(rgb, vec3(0.299, 0.587, 0.114));
     rgb = vec3(l);
   }
-  const float knee = 1.15;
+  // C1-smooth Reinhard highlight shoulder: 1:1 up to 1.0, smoothly capped at 1.45
+  // Prevents stacked lights & snow bounce from blowing out without dulling bright whites
+  const float knee = 1.0;
+  const float head = 0.45;
   vec3 lower = min(rgb, vec3(knee));
   vec3 upper = max(rgb - vec3(knee), vec3(0.0));
-  return lower + (upper * 1.35) / (vec3(1.0) + upper * 0.85);
+  return lower + (head * upper) / (vec3(head) + upper);
 }
 
 float texLum(vec4 c, float centerH) {
@@ -163,7 +166,7 @@ vec3 applyPerPixelNormalShading(vec4 centerTex, vec3 baseColor, vec3 lightRgb, v
 
   // Diffuse micro-relief: brightens light-facing pixel bevels, subtly deepens opposite crevices
   float reliefAmount = clamp(0.45 * ptNormalStrength * directionalConfidence, 0.0, 0.75);
-  float diffuseFactor = mix(1.0, 0.68 + 0.56 * ndl, reliefAmount);
+  float diffuseFactor = mix(1.0, 0.72 + 0.44 * ndl, reliefAmount);
 
   // Material-aware Blinn-Phong micro-specular (metal/glass/crystal/ice/slime gleam; dirt/wood stay matte)
   vec2 gd = fragmentWorldPosition - tileGridOrigin;
@@ -181,7 +184,8 @@ vec3 applyPerPixelNormalShading(vec4 centerTex, vec3 baseColor, vec3 lightRgb, v
   float spec = pow(max(dot(N, H), 0.0), 18.0);
   // Highlight edge/bevel pixels slightly more than flat uniform patches
   float edgeDetail = clamp(length(vec2(hL - hR, hD - hU)) * 3.5, 0.0, 1.0);
-  vec3 specular = lightRgb * (spec * specHint * edgeDetail * 0.42 * ptNormalStrength * directionalConfidence);
+  vec3 specular = lightRgb * (spec * specHint * edgeDetail * 0.34 * ptNormalStrength * directionalConfidence);
+  specular = specular / (vec3(1.0) + specular * 1.6);
 
   return baseColor * lightRgb * diffuseFactor + specular;
 }
@@ -210,12 +214,16 @@ void main() {
           if (gd.x > halfW) gd.x -= worldSize.x;
           else if (gd.x < -halfW) gd.x += worldSize.x;
         }
-        ivec2 maxCell = max(ivec2(0), ivec2(tileGridSize + vec2(0.5)) - ivec2(1));
-        ivec2 cell = clamp(ivec2(floor(gd)), ivec2(0), maxCell);
-        vec4 prev = texelFetch(worldTilePreview, cell, 0);
-        if (prev.a > 0.5) {
-          // Vanilla Matter Manipulator / Paint Tool / placement highlight
-          lightRgb = max(lightRgb * 0.35 + prev.rgb * 1.15, prev.rgb * 1.05);
+        vec2 gSize = max(tileGridSize, vec2(1.0));
+        if (gd.x >= -1.0 && gd.y >= -1.0 && gd.x <= gSize.x + 1.0 && gd.y <= gSize.y + 1.0) {
+          vec4 prev = clamp(bicubicSample(worldTilePreview, gd, 1.0 / gSize), vec4(0.0), vec4(1.0));
+          float w = smoothstep(0.02, 0.92, prev.a);
+          if (w > 0.002) {
+            // Un-premultiply RGB so the bicubic-feathered border glows cleanly in pure tint color
+            vec3 prevCol = clamp(prev.rgb / max(prev.a, 0.08), vec3(0.0), vec3(1.0));
+            vec3 target = max(lightRgb * 0.48 + prevCol * 0.78, prevCol * 0.88);
+            lightRgb = mix(lightRgb, target, w);
+          }
         }
       }
       finalColor.rgb = applyPerPixelNormalShading(texColor, finalColor.rgb, lightRgb, fragmentScreenUv);

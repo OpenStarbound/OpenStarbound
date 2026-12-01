@@ -63,16 +63,15 @@ void main() {
     color = mix(color, color * 0.45 + sunsetGrad, sMix) + corona * (sunsetFactor * 0.68 * atmoActive);
   }
 
-  // 2) Daytime Sky Luminous Atmospheric Glow & HDR Bloom Boost
+  // 2) Daytime Sky Luminous Atmospheric Glow (clean crisp sky & sun without blowing out pale skies)
   if (dayFactor > 0.01) {
-    float daySunHalo = (exp(-sunDist * 2.8) * 0.32 + exp(-sunDist * 9.5) * 0.52) * sunVis;
-    float airyHorizon = horizonBand * 0.22;
-    vec3 warmDaySun = vec3(1.18, 1.08, 0.92);
+    float daySunHalo = (exp(-sunDist * 3.2) * 0.24 + exp(-sunDist * 10.5) * 0.38) * sunVis;
+    float airyHorizon = horizonBand * 0.16;
+    vec3 warmDaySun = vec3(1.14, 1.07, 0.95);
     vec3 skyTint = max(color, vec3(0.35, 0.55, 0.85));
 
-    // Push sunlit daytime sky cleanly into HDR (> 1.0) so pt_post blooms daylight around roofs & leaves!
     vec3 dayGlow = skyTint * airyHorizon + warmDaySun * daySunHalo;
-    color = color * (1.0 + 0.18 * dayFactor * atmoActive) + dayGlow * (dayFactor * 0.82 * atmoActive);
+    color = color * (1.0 + 0.06 * dayFactor * atmoActive) + dayGlow * (dayFactor * 0.48 * atmoActive);
   }
 
   // 3) Subtle Cool Moonlit Halo locked onto the real Moon orbiter + soft horizon sheen (keeps stars sharp!)

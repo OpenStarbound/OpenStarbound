@@ -19,18 +19,22 @@ out vec4 outColor;
 
 vec3 extractBright(vec3 color, float threshold) {
   float lum = max(color.r, max(color.g, color.b));
-  float soft = clamp((lum - threshold + 0.28) / 0.52, 0.0, 1.0);
-  float contrib = max(lum - threshold, 0.0) + soft * soft * 0.14;
+  float soft = clamp((lum - threshold + 0.22) / 0.46, 0.0, 1.0);
+  float contrib = max(lum - threshold, 0.0) + soft * soft * 0.10;
+  // Smoothly cap extreme bloom spikes so bright lights stay dreamy, not blinding
+  contrib = contrib / (1.0 + contrib * 0.85);
   return color * (contrib / max(lum, 1e-4));
 }
 
-// Gentle HDR highlight roll-off preserving Starbound's vibrant pixel-art palette
+// C1-smooth Reinhard highlight shoulder:
+// 100% untouched up to 0.84, then smoothly approaches 1.0 with unit slope (no muddy greys, no harsh clipping!)
 vec3 softFilmicToneMap(vec3 color) {
-  const float shoulderStart = 0.88;
+  const float shoulderStart = 0.84;
+  const float head = 1.0 - shoulderStart;
   vec3 base = min(color, vec3(shoulderStart));
   vec3 over = max(color - vec3(shoulderStart), vec3(0.0));
-  vec3 compressed = over / (vec3(1.0) + over * 1.15);
-  return base + compressed * (1.0 - shoulderStart + 0.12);
+  vec3 compressed = (head * over) / (vec3(head) + over);
+  return base + compressed;
 }
 
 void main() {
@@ -59,9 +63,9 @@ void main() {
   // 2) Dual-Ring HDR Bloom (blooms bright day sky, sunset horizon, torches, lava, and emissives!)
   if (ptBloomIntensity > 0.002) {
     float scale = max(1.0, cameraPixelRatio * 0.85);
-    // Slightly softer bloom threshold during bright daytime & sunset so sky edges glow dreamily
-    float skyDayBoost = (!inSpace && skyAlpha > 0.1) ? (0.08 * clamp(dayLevel, 0.0, 1.0)) : 0.0;
-    float effThreshold = max(0.45, ptBloomThreshold - skyDayBoost);
+    // Keep bloom threshold above normal sunlit snow/clouds so only true bright highlights glow
+    float skyDayBoost = (!inSpace && skyAlpha > 0.1) ? (0.04 * clamp(dayLevel, 0.0, 1.0)) : 0.0;
+    float effThreshold = max(0.76, ptBloomThreshold - skyDayBoost);
 
     const vec2 ring1[4] = vec2[4](
       vec2( 1.8,  1.8), vec2(-1.8,  1.8),

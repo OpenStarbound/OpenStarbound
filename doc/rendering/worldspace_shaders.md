@@ -66,6 +66,7 @@ uniform vec2 tileGridOriginDelta;   // Integer tile shift of tileGridOrigin sinc
 uniform int lightCount;             // Active lights uploaded to worldLights (0..128)
 
 uniform bool fancyLightingEnabled;  // True when path-traced lighting is active
+uniform bool hasTilePreview;        // True when Matter Manipulator / Paint Tool / placement tile previews are active
 uniform bool monochromeLighting;    // True when monochrome lighting is enabled
 uniform bool worldFullbright;       // True when world fullbright is enabled
 uniform int renderLayer;            // Current world render layer ID
@@ -105,6 +106,9 @@ Declared in `/rendering/opengl.config` and updated every frame:
   - `G`: Background 8-bit sloped corner cut bitmask.
   - `B`: Per-tile surface specularity `[0, 1]` (used by per-pixel normal relief & specular shading).
   - `A`: Reserved (`1.0`).
+- **`worldTilePreview`** (`RGBA8`, `tileGridSize`, linear-filtered, uploaded only when `hasTilePreview == true`):
+  - `RGB`: Tool preview highlight tint color (Matter Manipulator, Paint Tool, background block placement).
+  - `A`: `1.0` on highlighted preview tiles, `0.0` elsewhere.
 - **`worldLights`** (`RGBA32F`, `4 x max(1, lightCount)`):
   - `texelFetch(worldLights, ivec2(0, i), 0)`: `(gridPos.x, gridPos.y, radius, flags)` (`0=Spread, 1=Point, 2=PointAsSpread, 3=Particle`)
   - `texelFetch(worldLights, ivec2(1, i), 0)`: `(color.r, color.g, color.b, maxIntensity)`
