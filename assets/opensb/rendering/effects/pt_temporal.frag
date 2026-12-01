@@ -35,15 +35,22 @@ void main() {
 
   vec4 prevSample = texture(ptHistoryTex, prevUv);
   vec3 prevColor = prevSample.rgb;
-  float prevSig = prevSample.a;
 
-  // Instant disocclusion reset if a block was placed, mined, or changed here
-  if (abs(currSig - prevSig) > 0.08) {
+  // Use nearest-texel lookup for optical occupancy signature so bilinear filtering during camera pan
+  // never creates false disocclusion resets across tile borders!
+  ivec2 maxHist = max(ivec2(0), ivec2(ptTraceSize + vec2(0.5)) - ivec2(1));
+  ivec2 prevTexel = clamp(ivec2(floor(prevUv * ptTraceSize)), ivec2(0), maxHist);
+  float prevSig = texelFetch(ptHistoryTex, prevTexel, 0).a;
+
+  // Smooth disocclusion weight: only resets history when solid geometry actually appears/disappears (mined/placed)
+  float sigDiff = abs(currSig - prevSig);
+  float disoccKeep = 1.0 - smoothstep(0.42, 0.80, sigDiff);
+  if (disoccKeep <= 0.01) {
     outColor = currSample;
     return;
   }
 
-  // Variance-guided 3x3 neighborhood clamping in YCoCg space (kills ghosting on moving lights!)
+  // Variance-guided 3x3 neighborhood clamping in YCoCg space (prevents ghosting on moving lights without pan flicker!)
   vec3 m1 = vec3(0.0);
   vec3 m2 = vec3(0.0);
   float wSum = 0.0;
@@ -51,8 +58,7 @@ void main() {
   for (int dy = -1; dy <= 1; ++dy) {
     for (int dx = -1; dx <= 1; ++dx) {
       vec4 nSample = texture(ptTraceTex, clamp(fragmentUv + vec2(float(dx), float(dy)) * texel, vec2(0.0), vec2(1.0)));
-      // Only include optically compatible neighbors in variance box
-      float optCompat = (abs(nSample.a - currSig) < 0.12) ? 1.0 : 0.15;
+      float optCompat = 1.0 - smoothstep(0.30, 0.70, abs(nSample.a - currSig)) * 0.80;
       vec3 ycc = rgbToYCoCg(nSample.rgb);
       m1 += ycc * optCompat;
       m2 += (ycc * ycc) * optCompat;
@@ -64,7 +70,7 @@ void main() {
   vec3 variance = max(m2 / max(wSum, 1e-4) - mean * mean, vec3(0.0));
   vec3 stddev = sqrt(variance);
 
-  const float gamma = 1.45;
+  const float gamma = 1.95;
   vec3 boxMin = mean - stddev * gamma;
   vec3 boxMax = mean + stddev * gamma;
 
@@ -72,9 +78,8 @@ void main() {
   vec3 clampedPrevYcc = clamp(prevYcc, boxMin, boxMax);
   vec3 clampedPrev = max(yCoCgToRgb(clampedPrevYcc), vec3(0.0));
 
-  // Reduce history weight slightly when camera moves fast for razor-sharp motion
-  float motionFactor = clamp(length(cameraWorldDelta) * 0.25, 0.0, 0.35);
-  float historyWeight = clamp(ptTemporalBlend * (1.0 - motionFactor), 0.0, 0.94);
+  // Keep full temporal stability while panning (world-space reprojection already tracks camera movement!)
+  float historyWeight = clamp(ptTemporalBlend * disoccKeep, 0.0, 0.94);
 
   vec3 blended = mix(currColor, clampedPrev, historyWeight);
   outColor = vec4(max(blended, vec3(0.0)), currSig);

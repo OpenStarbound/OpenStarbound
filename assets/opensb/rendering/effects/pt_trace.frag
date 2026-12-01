@@ -37,9 +37,12 @@ void main() {
   bool inTranslucent = (selfOpt.a > 0.01 && selfOpt.a < 0.70);
   vec2 surfNormal = inSolid ? estimateSurfaceNormal(selfCell) : vec2(0.0, 1.0);
 
-  // Spatiotemporal low-discrepancy jitter
-  float ign = interleavedGradientNoise(gl_FragCoord.xy, frameIndex);
-  vec2 rand2 = hash22(gl_FragCoord.xy + vec2(float(frameIndex & 255) * 17.3, float((frameIndex >> 3) & 255) * 31.7));
+  // World-space-anchored spatiotemporal low-discrepancy jitter:
+  // Anchoring spatial phase to worldPos prevents screen-space noise crawling/flickering when moving the camera!
+  vec2 worldSeed = mod(floor(worldPos * 6.0), 512.0);
+  int cyclicFrame = frameIndex & 7;
+  float ign = interleavedGradientNoise(worldSeed, cyclicFrame);
+  vec2 rand2 = hash22(worldSeed + vec2(float(cyclicFrame) * 17.3, float(cyclicFrame) * 31.7));
 
   // =========================================================================
   // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Soft Shadows + Spectral Beer-Lambert)
@@ -239,7 +242,8 @@ void main() {
   }
 
   vec3 totalLight = directLight + skyLight + indirectLight + localEmission;
-  float opticalSignature = selfOpt.a * 4.0 + selfBg.a * 0.5 + fract(dot(selfAlb.rgb, vec3(0.37, 0.51, 0.19))) * 0.25;
+  // Store clean continuous optical occupancy only (no discontinuous albedo hash that triggers false disocclusion on pan!)
+  float opticalSignature = selfOpt.a;
 
   outColor = vec4(clamp(totalLight, vec3(0.0), vec3(12.0)), opticalSignature);
 }

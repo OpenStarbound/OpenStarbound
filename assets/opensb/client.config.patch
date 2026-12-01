@@ -54,7 +54,7 @@
           "type" : "slider",
           "range" : [4, 24],
           "delta" : 2,
-          "default" : 8,
+          "default" : 12,
           "effects" : ["pt_trace"]
         },
         "ptWindowDiffusion" : {
@@ -110,7 +110,7 @@
           "type" : "slider",
           "range" : [0.0, 0.92],
           "delta" : 0.02,
-          "default" : 0.84,
+          "default" : 0.92,
           "effects" : ["pt_temporal"]
         },
         "ptDenoiseStrength" : {
@@ -118,7 +118,7 @@
           "type" : "slider",
           "range" : [0.0, 1.5],
           "delta" : 0.05,
-          "default" : 1.0,
+          "default" : 1.5,
           "effects" : ["pt_denoise"]
         },
         "ptBloomIntensity" : {
@@ -150,7 +150,7 @@
           "type" : "slider",
           "range" : [0.0, 2.0],
           "delta" : 0.05,
-          "default" : 0.75,
+          "default" : 1.0,
           "effects" : ["bg_depth"]
         },
         "ptEdgeBlur" : {
@@ -158,7 +158,7 @@
           "type" : "slider",
           "range" : [0.0, 2.0],
           "delta" : 0.05,
-          "default" : 0.40,
+          "default" : 2.0,
           "effects" : ["pt_post"]
         },
         "ptNormalStrength" : {
@@ -182,7 +182,7 @@
           "type" : "slider",
           "range" : [0.50, 1.50],
           "delta" : 0.05,
-          "default" : 0.85,
+          "default" : 1.10,
           "effects" : ["world", "sky_atmo", "pt_post"]
         }
       }

@@ -36,8 +36,9 @@ void main() {
   float distToDawn = min(dayCycle, 4.0 - dayCycle);
   float sunsetF = max(exp(-distToDusk * distToDusk * 2.4), exp(-distToDawn * distToDawn * 2.8));
 
-  // Deterministic screen-space interleaved gradient noise (zero temporal flicker)
-  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // World-space-anchored interleaved gradient noise (zero temporal flicker & zero camera-pan crawl!)
+  vec2 worldNoiseCoord = mod(floor(worldPos * 4.0), 512.0);
+  float ign = fract(52.9829189 * fract(dot(worldNoiseCoord, vec2(0.06711056, 0.00583715))));
 
   float localBgOpacity = sampleSmoothBackground(gridPos).a;
   float localLiquid = clamp(fetchTileEmission(ivec2(floor(gridPos))).a, 0.0, 1.0);
@@ -125,9 +126,12 @@ void main() {
     float modulation = 0.80 + 0.20 * sin(beamCoord * 1.15 + worldTime * 0.24)
                                    * cos(beamCoord * 0.52 - beamAlong * 0.12 - worldTime * 0.16);
     if (localLiquid > 0.08) {
-      float wave = sin(beamCoord * 2.3 + worldTime * 2.1 + sin(beamAlong * 0.55 - worldTime * 1.3));
-      float caustic = 0.52 + 0.58 * pow(0.5 + 0.5 * wave, 2.2);
-      modulation = mix(modulation, caustic * 1.35, localLiquid);
+      // Organic multi-harmonic dappled underwater sunbeam columns (no repetitive zebra stripes!)
+      float w1 = sin(beamCoord * 0.85 + worldTime * 0.85 + sin(beamAlong * 0.25 - worldTime * 0.55));
+      float w2 = sin(beamCoord * 1.75 - worldTime * 1.25 + beamAlong * 0.16);
+      float w3 = cos(beamCoord * 2.90 + worldTime * 1.70 - beamAlong * 0.22);
+      float dappled = 0.55 + 0.55 * pow(clamp(0.5 + 0.5 * (0.52 * w1 + 0.32 * w2 + 0.16 * w3), 0.0, 1.0), 1.65);
+      modulation = mix(modulation, dappled * 1.15, localLiquid);
     }
 
     vec3 warmDay = vec3(1.12, 1.04, 0.88);
