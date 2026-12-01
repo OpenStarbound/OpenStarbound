@@ -4,6 +4,7 @@
 
 uniform sampler2D skySceneTex;
 uniform float ptSkyAtmosphere;
+uniform float ptHighlightCap;
 
 in vec2 fragmentUv;
 in vec2 fragmentWorldPosition;
@@ -63,15 +64,17 @@ void main() {
     color = mix(color, color * 0.45 + sunsetGrad, sMix) + corona * (sunsetFactor * 0.68 * atmoActive);
   }
 
-  // 2) Daytime Sky Luminous Atmospheric Glow (clean crisp sky & sun without blowing out pale skies)
+  // 2) Daytime Sky Luminous Atmospheric Glow (scaled by Highlight Cap so bright skies stay comfortable!)
   if (dayFactor > 0.01) {
-    float daySunHalo = (exp(-sunDist * 3.2) * 0.24 + exp(-sunDist * 10.5) * 0.38) * sunVis;
-    float airyHorizon = horizonBand * 0.16;
-    vec3 warmDaySun = vec3(1.14, 1.07, 0.95);
+    float capT = clamp((clamp(ptHighlightCap, 0.45, 1.60) - 0.50) / 1.00, 0.0, 1.0);
+    float skyGlowScale = mix(0.35, 1.25, capT);
+    float daySunHalo = (exp(-sunDist * 3.4) * 0.22 + exp(-sunDist * 11.0) * 0.34) * sunVis;
+    float airyHorizon = horizonBand * 0.14;
+    vec3 warmDaySun = vec3(1.12, 1.06, 0.96);
     vec3 skyTint = max(color, vec3(0.35, 0.55, 0.85));
 
     vec3 dayGlow = skyTint * airyHorizon + warmDaySun * daySunHalo;
-    color = color * (1.0 + 0.06 * dayFactor * atmoActive) + dayGlow * (dayFactor * 0.48 * atmoActive);
+    color = color * (1.0 + 0.05 * skyGlowScale * dayFactor * atmoActive) + dayGlow * (dayFactor * 0.45 * skyGlowScale * atmoActive);
   }
 
   // 3) Subtle Cool Moonlit Halo locked onto the real Moon orbiter + soft horizon sheen (keeps stars sharp!)

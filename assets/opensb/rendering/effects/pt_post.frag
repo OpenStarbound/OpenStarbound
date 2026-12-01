@@ -11,6 +11,7 @@ uniform float ptBloomIntensity;
 uniform float ptBloomThreshold;
 uniform float ptEdgeBlur;
 uniform float ptLightShafts;
+uniform float ptHighlightCap;
 
 in vec2 fragmentUv;
 in vec2 fragmentWorldPosition;
@@ -26,14 +27,19 @@ vec3 extractBright(vec3 color, float threshold) {
   return color * (contrib / max(lum, 1e-4));
 }
 
-// C1-smooth Reinhard highlight shoulder:
-// 100% untouched up to 0.84, then smoothly approaches 1.0 with unit slope (no muddy greys, no harsh clipping!)
+// Configurable smooth per-channel Reinhard highlight roll-off (ptHighlightCap in [0.50 .. 1.50]):
+// Keeps midtones 100% faithful while smoothly taming blown-out whites & skies with user-tunable ceiling.
 vec3 softFilmicToneMap(vec3 color) {
-  const float shoulderStart = 0.84;
-  const float head = 1.0 - shoulderStart;
+  float cap = clamp(ptHighlightCap, 0.45, 1.60);
+  float t = clamp((cap - 0.50) / 1.00, 0.0, 1.0);
+  float shoulderStart = mix(0.60, 0.88, t);
+  float peakWhite = mix(0.93, 1.00, t);
+  float head = max(peakWhite - shoulderStart, 0.05);
+  float k = mix(0.50, 1.05, t);
   vec3 base = min(color, vec3(shoulderStart));
   vec3 over = max(color - vec3(shoulderStart), vec3(0.0));
-  vec3 compressed = (head * over) / (vec3(head) + over);
+  vec3 scaledOver = over * k;
+  vec3 compressed = (head * scaledOver) / (vec3(head) + scaledOver);
   return base + compressed;
 }
 

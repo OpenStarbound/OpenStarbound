@@ -176,6 +176,14 @@
           "delta" : 0.05,
           "default" : 1.0,
           "effects" : ["world"]
+        },
+        "ptHighlightCap" : {
+          "label" : "Highlight Cap",
+          "type" : "slider",
+          "range" : [0.50, 1.50],
+          "delta" : 0.05,
+          "default" : 0.85,
+          "effects" : ["world", "sky_atmo", "pt_post"]
         }
       }
     }

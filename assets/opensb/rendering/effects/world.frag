@@ -27,6 +27,7 @@ uniform vec3 environmentLight;
 uniform bool fancyLightingEnabled;
 uniform bool monochromeLighting;
 uniform float ptExposure;
+uniform float ptHighlightCap;
 uniform float ptNormalStrength;
 
 in vec2 fragmentTextureCoordinate;
@@ -115,10 +116,12 @@ vec3 samplePathTracedLight(vec2 screenUv) {
     float l = dot(rgb, vec3(0.299, 0.587, 0.114));
     rgb = vec3(l);
   }
-  // C1-smooth Reinhard highlight shoulder: 1:1 up to 1.0, smoothly capped at 1.45
-  // Prevents stacked lights & snow bounce from blowing out without dulling bright whites
-  const float knee = 1.0;
-  const float head = 0.45;
+  // Configurable C1-smooth Reinhard highlight soft-cap controlled by ptHighlightCap [0.50 .. 1.50]:
+  // Default 0.85 keeps snow/daylight crisp without blowing out whites; lower for softer highs, higher for punchier HDR.
+  float cap = clamp(ptHighlightCap, 0.45, 1.60);
+  float t = clamp((cap - 0.50) / 1.00, 0.0, 1.0);
+  float knee = mix(0.55, 1.12, t);
+  float head = mix(0.14, 0.65, t);
   vec3 lower = min(rgb, vec3(knee));
   vec3 upper = max(rgb - vec3(knee), vec3(0.0));
   return lower + (head * upper) / (vec3(head) + upper);
