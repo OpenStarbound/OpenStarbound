@@ -25,6 +25,16 @@ struct LiquidModInteraction {
   bool topOnly;
 };
 
+struct MaterialOpticalProfile {
+  Vec3F absorption = Vec3F(1.18f, 1.52f, 1.94f);
+  Vec3F albedo = Vec3F(0.5f, 0.5f, 0.5f);
+  float opticalClass = 0.88f;
+  float reflectivity = 0.52f;
+  float specularity = 0.35f;
+  bool chromaticTransmission = false;
+  bool isSloped = false;
+};
+
 class MaterialDatabase {
 public:
   MaterialDatabase();
@@ -83,6 +93,8 @@ public:
 
   Color materialParticleColor(MaterialId materialId, MaterialHue hueShift) const;
   Vec3F radiantLight(MaterialId materialId, ModId modId) const;
+  MaterialOpticalProfile const& materialOpticalProfile(MaterialId materialId) const;
+  static void resolveOpticalColors(MaterialOpticalProfile const& base, MaterialHue hueShift, MaterialColorVariant colorVariant, Vec3F& outAlbedo, Vec3F& outAbsorption);
 
   bool supportsMod(MaterialId materialId, ModId modId) const;
   ModId tilledModFor(MaterialId materialId) const;
@@ -133,6 +145,7 @@ private:
     bool blocksLiquidFlow;
 
     shared_ptr<MaterialRenderProfile const> materialRenderProfile;
+    MaterialOpticalProfile opticalProfile;
 
     TileDamageParameters damageParameters;
   };
@@ -273,5 +286,17 @@ inline Maybe<LiquidMaterialInteraction> MaterialDatabase::liquidMaterialInteract
 
 inline Maybe<LiquidModInteraction> MaterialDatabase::liquidModInteraction(LiquidId liquid, ModId modId) const {
   return m_liquidModInteractions.maybe({liquid, modId});
+}
+
+inline MaterialOpticalProfile const& MaterialDatabase::materialOpticalProfile(MaterialId materialId) const {
+  static MaterialOpticalProfile const EmptyProfile{Vec3F(0.0f, 0.0f, 0.0f), Vec3F(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, 0.0f, false, false};
+  static MaterialOpticalProfile const DefaultSolidProfile{Vec3F(1.18f, 1.52f, 1.94f), Vec3F(0.5f, 0.5f, 0.5f), 0.88f, 0.52f, 0.35f, false, false};
+  if (isRealMaterial(materialId) && materialId < m_materials.size()) {
+    if (auto const& mat = m_materials[materialId])
+      return mat->opticalProfile;
+  }
+  if (materialId == StructureMaterialId)
+    return DefaultSolidProfile;
+  return EmptyProfile;
 }
 }

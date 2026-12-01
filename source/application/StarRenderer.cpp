@@ -12,6 +12,24 @@ EnumMap<TextureFiltering> const TextureFilteringNames{
   {TextureFiltering::Linear, "Linear"}
 };
 
+EnumMap<RenderStage> const RenderStageNames{
+  {RenderStage::Lighting, "lighting"},
+  {RenderStage::PreWorld, "preWorld"},
+  {RenderStage::PostParallax, "postParallax"},
+  {RenderStage::PostBackground, "postBackground"},
+  {RenderStage::PostLiquid, "postLiquid"},
+  {RenderStage::PostForeground, "postForeground"},
+  {RenderStage::PostWorld, "postWorld"}
+};
+
+EnumMap<BlendMode> const BlendModeNames{
+  {BlendMode::Alpha, "alpha"},
+  {BlendMode::Additive, "additive"},
+  {BlendMode::AdditiveRaw, "additiveRaw"},
+  {BlendMode::Multiply, "multiply"},
+  {BlendMode::Replace, "replace"}
+};
+
 RenderQuad::RenderQuad(Vec2F posA, Vec2F posB, Vec2F posC, Vec2F posD, Vec4B color, float param1) : texture() {
   a = { posA, { 0, 0 }, color, param1 };
   b = { posB, { 0, 0 }, color, param1 };

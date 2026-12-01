@@ -23,6 +23,8 @@ public:
   void setPostProcessGroupEnabled(String const& group, bool const& enabled, Maybe<bool> const& save);
   bool postProcessGroupEnabled(String const& group);
   Json postProcessGroups();
+  void reloadShaders();
+  bool isFancyLightingEnabled() const;
   virtual unsigned framesSkipped() const override;
 
 protected:
@@ -64,15 +66,20 @@ private:
   
   struct PostProcessGroup {
     bool enabled;
+    Maybe<String> configKey;
   };
   
   struct PostProcessLayer {
     List<String> effects;
     unsigned passes;
     PostProcessGroup* group;
+    RenderStage stage = RenderStage::PostWorld;
+    Maybe<String> configFlag;
   };
 
   void renderReload();
+  void runRenderStage(RenderStage stage);
+  String preprocessShaderSource(AssetsConstPtr const& assets, String const& sourcePath, String const& source, JsonObject const& defines, Set<String>& includedPaths) const;
 
   void changeState(MainAppState newState);
   void setError(String const& error);

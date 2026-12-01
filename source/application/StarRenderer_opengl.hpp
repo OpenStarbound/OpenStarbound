@@ -38,7 +38,12 @@ public:
   void setEffectScriptableParameter(String const& effectName, String const& parameterName, RenderEffectParameter const& parameter) override;
   Maybe<RenderEffectParameter> getEffectScriptableParameter(String const& effectName, String const& parameterName) override;
   Maybe<VariantTypeIndex> getEffectScriptableParameterType(String const& effectName, String const& parameterName) override;
+  void setGlobalEffectParameter(String const& parameterName, RenderEffectParameter const& parameter) override;
+  Maybe<RenderEffectParameter> getGlobalEffectParameter(String const& parameterName) const override;
   void setTexture(String const& textureName, ImageView const& image) override;
+  void setTileGridSize(Vec2U tileGridSize) override;
+  Vec2U currentFrameBufferSize() const override;
+  String currentEffectName() const override;
 
   void setScissorRect(Maybe<RectI> const& scissorRect) override;
 
@@ -186,25 +191,44 @@ private:
   };
   
   struct GlFrameBuffer : RefCounter {
+    enum class SizeMode {
+      Screen,
+      Fixed,
+      TileGrid
+    };
+
     GLuint id = 0;
     RefPtr<GlLoneTexture> texture;
+    List<RefPtr<GlLoneTexture>> extraAttachments;
     
     bool hasAlt = false;
     GLuint altId = 0;
     RefPtr<GlLoneTexture> altTexture;
+    List<RefPtr<GlLoneTexture>> altExtraAttachments;
+
+    GLuint resolveId = 0;
+    RefPtr<GlLoneTexture> resolveTexture;
 
     Json config;
+    SizeMode sizeMode = SizeMode::Screen;
     Maybe<Vec2U> overrideSize;
+    Maybe<String> explicitFormat;
+    JsonArray attachmentConfigs;
     BoolSettingMode hdrMode = BoolSettingMode::Disabled;
     bool alpha = false;
     bool clear = true;
     unsigned multisample = 0;
     unsigned sizeDiv = 1;
+    unsigned sizeMul = 1;
+    Vec2U currentSize = Vec2U(256, 256);
     
     bool blitted = false;
     bool justSwapped = false;
+    bool resolveDirty = true;
     
-    void makeAlt(Vec2U const& screenSize = Vec2U(256, 256));
+    void makeAlt(Vec2U const& refSize = Vec2U(256, 256));
+    void resize(Vec2U const& newSize, bool hdrSetting);
+    RefPtr<GlLoneTexture> resolveForSampling(bool useAlt, unsigned attachmentIndex = 0);
     void swap();
     
     GlFrameBuffer(Json const& config);
@@ -213,23 +237,28 @@ private:
 
   class Effect {
   public:
+    String name;
     GLuint program = 0;
     Json config;
     StringMap<EffectParameter> parameters;
     StringMap<EffectParameter> scriptables; // scriptable parameters which can be changed when the effect is not loaded
     StringMap<EffectTexture> textures;
 
-    StringMap<GLuint> attributes;
-    StringMap<GLuint> uniforms;
+    StringMap<GLint> attributes;
+    StringMap<GLint> uniforms;
 
-    GLuint getAttribute(String const& name);
-    GLuint getUniform(String const& name);
-    bool includeVBTextures;
+    GLint getAttribute(String const& name);
+    GLint getUniform(String const& name);
+    bool includeVBTextures = true;
     bool doubleBuffered = false;
+    BlendMode blendMode = BlendMode::Alpha;
   };
 
   static bool logGlErrorSummary(String prefix);
   static void uploadTextureImage(PixelFormat pixelFormat, Vec2U size, uint8_t const* data);
+  static void uploadUniformValue(GLint loc, RenderEffectParameter const& value);
+  static void parseGlTextureFormat(Maybe<String> const& explicitFormat, bool hdr, bool alpha, GLenum& internalFormat, GLenum& format, GLenum& type);
+  void applyBlendMode(BlendMode mode);
 
   
   static RefPtr<GlLoneTexture> createGlTexture(TextureAddressing addressing, TextureFiltering filtering, Vec2U size = Vec2U(0,0));
@@ -248,6 +277,9 @@ private:
   void switchGlFrameBuffer(RefPtr<OpenGlRenderer::GlFrameBuffer> const& frameBuffer);
 
   Vec2U m_screenSize;
+  Vec2U m_tileGridSize = Vec2U(128, 128);
+  Vec2U m_currentViewportSize;
+  BlendMode m_currentBlendMode = BlendMode::Alpha;
 
   GLuint m_program = 0;
 
@@ -263,7 +295,8 @@ private:
   Json m_config;
 
   StringMap<Effect> m_effects;
-  Effect* m_currentEffect;
+  Effect* m_currentEffect = nullptr;
+  StringMap<RenderEffectParameter> m_globalParameters;
 
   StringMap<RefPtr<GlLoneTexture>> m_textures;
   StringMap<RefPtr<GlFrameBuffer>> m_frameBuffers;

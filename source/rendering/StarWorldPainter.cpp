@@ -49,41 +49,154 @@ void WorldPainter::update(float dt) {
   m_environmentPainter->update(dt);
 }
 
-void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWaiter) {
+void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWaiter, function<void(RenderStage)> stageCallback) {
   m_camera.setScreenSize(m_renderer->screenSize());
   m_camera.setTargetPixelRatio(Root::singleton().configuration()->get("zoomLevel").toFloat());
 
   m_assets = Root::singleton().assets();
+  auto configuration = Root::singleton().configuration();
+  bool fancyLighting = configuration->get("newLighting").optBool().value(true);
+  bool monochromeLighting = configuration->get("monochromeLighting").optBool().value(false);
+
+  // Sync built-in world-space uniforms and world data textures for all shaders
+  RectF worldScreen = m_camera.worldScreenRect();
+  Vec2F worldScreenMin = worldScreen.min();
+  Vec2F worldScreenSize = worldScreen.size();
+  Vec2F worldSize = Vec2F(renderData.geometry.size());
+  Vec2F cameraPos = m_camera.centerWorldPosition();
+
+  Vec2F cameraDelta = m_hasPreviousShaderFrame
+      ? renderData.geometry.diff(cameraPos, m_previousShaderCameraPos)
+      : Vec2F(0.0f, 0.0f);
+  Vec2F prevWorldScreenSize = m_hasPreviousShaderFrame ? m_prevWorldScreenSize : worldScreenSize;
+  Vec2F prevWorldScreenMin = cameraPos - cameraDelta - prevWorldScreenSize * 0.5f;
+
+  auto const& sd = renderData.shaderData;
+  Vec2F tileGridOriginDelta = (m_hasPreviousShaderFrame && sd.valid)
+      ? Vec2F(
+            (float)renderData.geometry.diff(sd.tileGridOrigin[0], m_prevTileGridOrigin[0]),
+            (float)(sd.tileGridOrigin[1] - m_prevTileGridOrigin[1]))
+      : Vec2F(0.0f, 0.0f);
+
+  m_renderer->setGlobalEffectParameter("cameraWorldPosition", cameraPos);
+  m_renderer->setGlobalEffectParameter("cameraWorldDelta", cameraDelta);
+  m_renderer->setGlobalEffectParameter("cameraPixelRatio", m_camera.pixelRatio());
+  m_renderer->setGlobalEffectParameter("tilePixels", (float)TilePixels);
+  m_renderer->setGlobalEffectParameter("worldScreenMin", worldScreenMin);
+  m_renderer->setGlobalEffectParameter("worldScreenSize", worldScreenSize);
+  m_renderer->setGlobalEffectParameter("prevWorldScreenMin", prevWorldScreenMin);
+  m_renderer->setGlobalEffectParameter("prevWorldScreenSize", prevWorldScreenSize);
+  m_renderer->setGlobalEffectParameter("worldSize", worldSize);
+  m_renderer->setGlobalEffectParameter("frameIndex", m_shaderFrameIndex);
+  m_renderer->setGlobalEffectParameter("fancyLightingEnabled", fancyLighting && !renderData.isFullbright && sd.valid);
+  m_renderer->setGlobalEffectParameter("monochromeLighting", monochromeLighting);
+  m_renderer->setGlobalEffectParameter("worldFullbright", renderData.isFullbright);
+  m_renderer->setGlobalEffectParameter("renderLayer", 0);
+
+  if (sd.valid) {
+    m_renderer->setGlobalEffectParameter("worldTime", sd.worldTime);
+    m_renderer->setGlobalEffectParameter("timeOfDay", sd.timeOfDay);
+    m_renderer->setGlobalEffectParameter("dayCycle", sd.dayCycle);
+    m_renderer->setGlobalEffectParameter("dayLevel", sd.dayLevel);
+    m_renderer->setGlobalEffectParameter("skyAlpha", sd.skyAlpha);
+    m_renderer->setGlobalEffectParameter("inSpace", sd.inSpace);
+    m_renderer->setGlobalEffectParameter("undergroundLevel", sd.undergroundLevel);
+    m_renderer->setGlobalEffectParameter("environmentLight", sd.environmentLight);
+    m_renderer->setGlobalEffectParameter("sunDirection", sd.sunDirection);
+    m_renderer->setGlobalEffectParameter("sunColor", sd.sunColor);
+    m_renderer->setGlobalEffectParameter("tileGridOrigin", Vec2F(sd.tileGridOrigin));
+    m_renderer->setGlobalEffectParameter("tileGridSize", Vec2F(sd.tileGridSize));
+    m_renderer->setGlobalEffectParameter("tileGridOriginDelta", tileGridOriginDelta);
+    m_renderer->setGlobalEffectParameter("lightCount", (int)sd.lightCount);
+
+    m_renderer->setTileGridSize(sd.tileGridSize);
+    m_renderer->setTexture("worldTileOptical", sd.tileOptical);
+    m_renderer->setTexture("worldTileAlbedo", sd.tileAlbedo);
+    m_renderer->setTexture("worldTileBackground", sd.tileBackground);
+    m_renderer->setTexture("worldTileEmission", sd.tileEmission);
+    m_renderer->setTexture("worldTileShape", sd.tileShape);
+    m_renderer->setTexture("worldLights", sd.lightData);
+  }
+
+  // Run GPU world-space lighting stage (e.g. path-traced spectral GI) before drawing world geometry
+  if (stageCallback && !renderData.isFullbright && sd.valid)
+    stageCallback(RenderStage::Lighting);
 
   m_tilePainter->setup(m_camera, renderData);
 
   // Stars, Debris Fields, Sky, and Orbiters
 
   // Use a fixed pixel ratio for certain things.
-  float pixelRatioBasis = m_camera.screenSize()[1] / 1080.0f;
+  Vec2F screenSizeF = Vec2F(m_camera.screenSize());
+  float pixelRatioBasis = screenSizeF[1] / 1080.0f;
   float starAndDebrisRatio = lerp(0.0625f, pixelRatioBasis * 2.0f, m_camera.pixelRatio());
   float orbiterAndPlanetRatio = lerp(0.125f, pixelRatioBasis * 3.0f, m_camera.pixelRatio());
 
-  m_environmentPainter->renderStars(starAndDebrisRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
-  m_environmentPainter->renderDebrisFields(starAndDebrisRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
+  // Compute exact screen-space UV of Starbound's rendered Sun & primary Moon orbiters
+  {
+    Vec2F orbiterViewSize = screenSizeF / orbiterAndPlanetRatio;
+    Vec2F sunScreenUv(0.5f, -1.0f);
+    float sunVisible = 0.0f;
+    auto const& sky = renderData.skyRenderData;
+    if (sky.settings && (sky.type == SkyType::Atmospheric || sky.type == SkyType::Atmosphereless)) {
+      float sunRadius = sky.settings.queryFloat("sun.radius", 200.0f);
+      Vec2F sunPosView = Vec2F::withAngle(sky.orbitAngle, sunRadius) + orbiterViewSize * 0.5f;
+      Vec2F sunPosScreen = sunPosView * orbiterAndPlanetRatio;
+      sunScreenUv = Vec2F(
+          sunPosScreen[0] / max(screenSizeF[0], 1.0f),
+          sunPosScreen[1] / max(screenSizeF[1], 1.0f));
+      float sunElev = sin(sky.orbitAngle);
+      sunVisible = clamp((sunElev + 0.30f) / 0.40f, 0.0f, 1.0f);
+    }
+
+    Vec2F moonScreenUv(0.5f, -1.0f);
+    float moonVisible = 0.0f;
+    if (sky.settings && sky.type != SkyType::Orbital && sky.type != SkyType::Warp) {
+      auto backOrbiters = sky.backOrbiters(orbiterViewSize);
+      float bestScale = -1.0f;
+      const Vec2F correctionOrigin = {320.0f, 180.0f};
+      for (auto const& orb : backOrbiters) {
+        if (orb.type != SkyOrbiterType::Moon)
+          continue;
+        Vec2F pos = (screenSizeF * 0.5f) + (orb.position - correctionOrigin) * orbiterAndPlanetRatio;
+        Vec2F uv(pos[0] / max(screenSizeF[0], 1.0f), pos[1] / max(screenSizeF[1], 1.0f));
+        if (uv[0] > -0.15f && uv[0] < 1.15f && uv[1] > -0.15f && uv[1] < 1.15f && orb.scale > bestScale) {
+          bestScale = orb.scale;
+          moonScreenUv = uv;
+          moonVisible = 1.0f;
+        }
+      }
+    }
+
+    m_renderer->setGlobalEffectParameter("sunScreenUv", sunScreenUv);
+    m_renderer->setGlobalEffectParameter("sunVisible", sunVisible);
+    m_renderer->setGlobalEffectParameter("moonScreenUv", moonScreenUv);
+    m_renderer->setGlobalEffectParameter("moonVisible", moonVisible);
+  }
+
+  m_environmentPainter->renderStars(starAndDebrisRatio, screenSizeF, renderData.skyRenderData);
+  m_environmentPainter->renderDebrisFields(starAndDebrisRatio, screenSizeF, renderData.skyRenderData);
   if (renderData.skyRenderData.type != SkyType::Atmosphereless)
-    m_environmentPainter->renderBackOrbiters(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
-  m_environmentPainter->renderPlanetHorizon(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
-  m_environmentPainter->renderSky(Vec2F(m_camera.screenSize()), renderData.skyRenderData);
-  m_environmentPainter->renderFrontOrbiters(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
+    m_environmentPainter->renderBackOrbiters(orbiterAndPlanetRatio, screenSizeF, renderData.skyRenderData);
+  m_environmentPainter->renderPlanetHorizon(orbiterAndPlanetRatio, screenSizeF, renderData.skyRenderData);
+  m_environmentPainter->renderSky(screenSizeF, renderData.skyRenderData);
+  m_environmentPainter->renderFrontOrbiters(orbiterAndPlanetRatio, screenSizeF, renderData.skyRenderData);
   if (renderData.skyRenderData.type == SkyType::Atmosphereless)
-    m_environmentPainter->renderBackOrbiters(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
+    m_environmentPainter->renderBackOrbiters(orbiterAndPlanetRatio, screenSizeF, renderData.skyRenderData);
 
   m_renderer->flush();
 
-  bool lightMapUpdated = lightWaiter ? lightWaiter() : false;
+  if (stageCallback)
+    stageCallback(RenderStage::PreWorld);
+
+  bool lightMapUpdated = (!fancyLighting && lightWaiter) ? lightWaiter() : false;
 
   m_renderer->setEffectParameter("lightMapEnabled", !renderData.isFullbright);
   if (renderData.isFullbright) {
     m_renderer->setTexture("lightMap", Image::filled(Vec2U(1, 1), { 255, 255, 255, 255 }, PixelFormat::RGB24));
     m_renderer->setEffectParameter("lightMapMultiplier", 1.0f);
   } else {
-    if (lightMapUpdated) {
+    if (!fancyLighting && lightMapUpdated) {
       adjustLighting(renderData);
       m_renderer->setTexture("lightMap", renderData.lightMap);
     }
@@ -93,6 +206,7 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
   }
 
   // Parallax layers
+  m_renderer->setGlobalEffectParameter("renderLayer", 1);
 
   auto parallaxDelta = m_camera.worldGeometry().diff(m_camera.centerWorldPosition(), m_previousCameraCenter);
   if (parallaxDelta.magnitude() > 10)
@@ -104,6 +218,10 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
 
   if (!renderData.parallaxLayers.empty())
     m_environmentPainter->renderParallaxLayers(m_parallaxWorldPosition, m_camera, renderData.parallaxLayers, renderData.skyRenderData);
+
+  m_renderer->flush();
+  if (stageCallback)
+    stageCallback(RenderStage::PostParallax);
 
   // Main world layers
 
@@ -128,24 +246,40 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
     m_renderer->flush();
   };
 
+  m_renderer->setGlobalEffectParameter("renderLayer", 2);
   renderEntitiesUntil(RenderLayerBackgroundOverlay);
   drawDrawableSet(renderData.backgroundOverlays);
   renderEntitiesUntil(RenderLayerBackgroundTile);
+  m_renderer->setGlobalEffectParameter("renderLayer", 3);
   m_tilePainter->renderBackground(m_camera);
+  if (stageCallback)
+    stageCallback(RenderStage::PostBackground);
+
+  m_renderer->setGlobalEffectParameter("renderLayer", 4);
   renderEntitiesUntil(RenderLayerPlatform);
   m_tilePainter->renderMidground(m_camera);
   renderEntitiesUntil(RenderLayerBackParticle);
   renderParticles(renderData, Particle::Layer::Back);
   renderEntitiesUntil(RenderLayerLiquid);
+  m_renderer->setGlobalEffectParameter("renderLayer", 5);
   m_tilePainter->renderLiquid(m_camera);
+  if (stageCallback)
+    stageCallback(RenderStage::PostLiquid);
+
+  m_renderer->setGlobalEffectParameter("renderLayer", 6);
   renderEntitiesUntil(RenderLayerMiddleParticle);
   renderParticles(renderData, Particle::Layer::Middle);
   renderEntitiesUntil(RenderLayerForegroundTile);
   m_tilePainter->renderForeground(m_camera);
+  m_renderer->setGlobalEffectParameter("renderLayer", 7);
   renderEntitiesUntil(RenderLayerForegroundOverlay);
   drawDrawableSet(renderData.foregroundOverlays);
   renderEntitiesUntil(RenderLayerFrontParticle);
   renderParticles(renderData, Particle::Layer::Front);
+  if (stageCallback)
+    stageCallback(RenderStage::PostForeground);
+
+  m_renderer->setGlobalEffectParameter("renderLayer", 8);
   renderEntitiesUntil(RenderLayerOverlay);
   drawDrawableSet(renderData.nametags);
   renderBars(renderData);
@@ -154,6 +288,13 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
   auto dimLevel = round(renderData.dimLevel * 255);
   if (dimLevel != 0)
     m_renderer->render(renderFlatRect(RectF::withSize({}, Vec2F(m_camera.screenSize())), Vec4B(renderData.dimColor, dimLevel), 0.0f));
+
+  m_previousShaderCameraPos = cameraPos;
+  m_prevWorldScreenSize = worldScreenSize;
+  if (sd.valid)
+    m_prevTileGridOrigin = sd.tileGridOrigin;
+  m_hasPreviousShaderFrame = true;
+  ++m_shaderFrameIndex;
 
   int64_t textureTimeout = m_assets->json("/rendering.config:textureTimeout").toInt();
   m_textPainter->cleanup(textureTimeout);

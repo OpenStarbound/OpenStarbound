@@ -32,6 +32,13 @@ LiquidsDatabase::LiquidsDatabase() {
 
   m_liquidNames["empty"] = EmptyLiquidId;
 
+  JsonObject opticalLiquids;
+  if (assets->assetExists("/rendering/optical_materials.config")) {
+    auto opticalConfig = assets->json("/rendering/optical_materials.config");
+    if (opticalConfig.isType(Json::Type::Object))
+      opticalLiquids = opticalConfig.getObject("liquids", {});
+  }
+
   auto& liquids = assets->scanExtension("liquid");
   assets->queueJsons(liquids);
 
@@ -62,6 +69,31 @@ LiquidsDatabase::LiquidsDatabase() {
       if (liquidConfig.contains("radiantLight")) {
         auto lightLevel = jsonToVec3B(liquidConfig.get("radiantLight"));
         entry->radiantLightLevel = Color::rgb(lightLevel).toRgbF();
+      }
+
+      {
+        // Derive default spectral absorption from liquid color & alpha, then apply config overrides
+        Vec3F lc(entry->liquidColor[0] / 255.0f, entry->liquidColor[1] / 255.0f, entry->liquidColor[2] / 255.0f);
+        float alpha = entry->liquidColor[3] / 255.0f;
+        float density = clamp(0.18f + alpha * 0.55f, 0.15f, 1.2f);
+        entry->opticalAbsorption = Vec3F(
+            density * (1.15f - lc[0] * 0.85f),
+            density * (1.15f - lc[1] * 0.85f),
+            density * (1.15f - lc[2] * 0.85f));
+        entry->opticalScatter = clamp(alpha * 0.55f, 0.15f, 0.8f);
+
+        if (auto opt = opticalLiquids.ptr(entry->name)) {
+          if (auto a = opt->opt("absorption"))
+            entry->opticalAbsorption = jsonToVec3F(*a);
+          if (auto s = opt->optFloat("scatter"))
+            entry->opticalScatter = *s;
+        }
+        if (auto inlineOpt = liquidConfig.opt("opticalProperties")) {
+          if (auto a = inlineOpt->opt("absorption"))
+            entry->opticalAbsorption = jsonToVec3F(*a);
+          if (auto s = inlineOpt->optFloat("scatter"))
+            entry->opticalScatter = *s;
+        }
       }
 
       entry->itemDrop = ItemDescriptor(liquidConfig.get("itemDrop", {}));

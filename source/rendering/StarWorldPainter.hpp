@@ -23,7 +23,7 @@ public:
   WorldCamera& camera();
 
   void update(float dt);
-  void render(WorldRenderData& renderData, function<bool()> lightWaiter);
+  void render(WorldRenderData& renderData, function<bool()> lightWaiter, function<void(RenderStage)> stageCallback = {});
   void adjustLighting(WorldRenderData& renderData);
 
 private:
@@ -59,6 +59,12 @@ private:
 
   Vec2F m_previousCameraCenter;
   Vec2F m_parallaxWorldPosition;
+
+  Vec2F m_previousShaderCameraPos;
+  Vec2F m_prevWorldScreenSize;
+  Vec2I m_prevTileGridOrigin;
+  bool m_hasPreviousShaderFrame = false;
+  int m_shaderFrameIndex = 0;
 
   float m_preloadTextureChance;
 };

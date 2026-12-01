@@ -54,6 +54,27 @@ MaterialDatabase::MaterialDatabase() {
     setMetaMaterial(matId, MaterialDatabase::MetaMaterialInfo{matName, matId, matCollisionKind, blocksLiquidFlow});
   }
 
+  Json opticalConfig;
+  if (assets->assetExists("/rendering/optical_materials.config"))
+    opticalConfig = assets->json("/rendering/optical_materials.config");
+  JsonObject opticalClasses = opticalConfig.isType(Json::Type::Object) ? opticalConfig.getObject("classes", {}) : JsonObject();
+  JsonObject opticalMaterials = opticalConfig.isType(Json::Type::Object) ? opticalConfig.getObject("materials", {}) : JsonObject();
+
+  auto applyOpticalJson = [](MaterialOpticalProfile& profile, Json const& cfg) {
+    if (!cfg.isType(Json::Type::Object))
+      return;
+    if (auto a = cfg.opt("absorption"))
+      profile.absorption = jsonToVec3F(*a);
+    if (auto a = cfg.opt("albedo"))
+      profile.albedo = jsonToVec3F(*a);
+    if (auto oc = cfg.optFloat("opticalClass"))
+      profile.opticalClass = *oc;
+    if (auto r = cfg.optFloat("reflectivity"))
+      profile.reflectivity = *r;
+    if (auto ct = cfg.optBool("chromaticTransmission"))
+      profile.chromaticTransmission = *ct;
+  };
+
   auto& materials = assets->scanExtension("material");
   auto& mods = assets->scanExtension("matmod");
 
@@ -115,6 +136,114 @@ MaterialDatabase::MaterialDatabase() {
       material.supportsMods = matConfig.getBool("supportsMods", !(material.falling || material.cascading || material.collisionKind != CollisionKind::Block));
 
       material.blocksLiquidFlow = matConfig.getBool("blocksLiquidFlow", isSolidColliding(material.collisionKind));
+
+      {
+        MaterialOpticalProfile optical;
+        String lowerName = material.name.toLower();
+        String lowerFootstep = material.footstepSound.toLower();
+        bool fgLightTrans = material.materialRenderProfile && material.materialRenderProfile->foregroundLightTransparent;
+        bool occludes = material.materialRenderProfile ? material.materialRenderProfile->occludesBehind : true;
+        float health = matConfig.getFloat("health", 4.0f);
+
+        String className = "stone";
+        if (lowerName.contains("blackglass") || lowerName.contains("tintedglass"))
+          className = "tintedGlass";
+        else if (fgLightTrans && (lowerName.contains("glass") || lowerName.contains("window") || lowerFootstep.contains("glass")))
+          className = "glass";
+        else if (fgLightTrans)
+          className = "lattice";
+        else if (lowerName.contains("slime") || lowerName.contains("ooze") || lowerName.contains("mucus"))
+          className = "slime";
+        else if (lowerName.contains("jelly") || lowerName.contains("gel"))
+          className = "jelly";
+        else if (lowerName.contains("amber") || lowerName.contains("honey"))
+          className = "amber";
+        else if (lowerName.contains("crystal") || lowerName.contains("prism") || lowerName.contains("gem") || lowerFootstep.contains("crystal"))
+          className = "crystal";
+        else if (lowerName.contains("ice") || lowerName.contains("frozen") || lowerFootstep.contains("ice"))
+          className = "ice";
+        else if (lowerName.contains("snow") || lowerName.contains("slush") || lowerFootstep.contains("snow"))
+          className = "snow";
+        else if (lowerName.contains("obsidian") || health >= 16.0f)
+          className = "dense";
+        else if (lowerFootstep.contains("metallic") || lowerFootstep.contains("metal") || lowerName.contains("metal")
+            || lowerName.contains("steel") || lowerName.contains("iron") || lowerName.contains("titanium")
+            || lowerName.contains("tungsten") || lowerName.contains("copper") || lowerName.contains("gold")
+            || lowerName.contains("silver") || lowerName.contains("hull") || lowerName.contains("girder")
+            || lowerName.contains("pipe") || lowerName.contains("outpost") || lowerName.contains("tech"))
+          className = "metal";
+        else if (lowerFootstep.contains("wood") || lowerName.contains("wood") || lowerName.contains("plank")
+            || lowerName.contains("timber") || lowerName.contains("log") || lowerName.contains("bamboo")
+            || lowerName.contains("thatch") || lowerName.contains("paper") || lowerName.contains("fabric")
+            || lowerName.contains("wool"))
+          className = "wood";
+        else if (lowerFootstep.contains("brains") || lowerName.contains("flesh") || lowerName.contains("hive")
+            || lowerName.contains("plant") || lowerName.contains("leaf") || lowerName.contains("leaves")
+            || lowerName.contains("vine") || lowerName.contains("moss") || lowerName.contains("coral")
+            || lowerName.contains("sponge") || lowerName.contains("cactus"))
+          className = "organic";
+        else if (material.soil || material.falling || lowerFootstep.contains("dirt") || lowerFootstep.contains("sand")
+            || lowerFootstep.contains("mud") || lowerFootstep.contains("gravel"))
+          className = "soil";
+        else if (!occludes)
+          className = "lattice";
+
+        if (auto cls = opticalClasses.ptr(className))
+          applyOpticalJson(optical, *cls);
+
+        // Detect sloped material geometry & physical specularity for per-pixel normal shading
+        String renderTemplateStr = matConfig.getString("renderTemplate", "").toLower();
+        optical.isSloped = renderTemplateStr.contains("sloped") || lowerName.contains("sloped");
+
+        if (className == "metal" || className == "crystal" || className == "glass" || className == "tintedGlass" || className == "ice")
+          optical.specularity = 0.85f;
+        else if (className == "slime" || className == "jelly" || className == "amber")
+          optical.specularity = 0.72f;
+        else if (className == "dense" || className == "stone")
+          optical.specularity = 0.38f;
+        else if (className == "snow")
+          optical.specularity = 0.52f;
+        else if (className == "wood" || className == "organic")
+          optical.specularity = 0.22f;
+        else
+          optical.specularity = 0.14f;
+
+        // Derive physical albedo from material particleColor (with healthy bounce bounds)
+        Vec3F pColor = material.particleColor.toRgbF();
+        float pLum = pColor[0] * 0.299f + pColor[1] * 0.587f + pColor[2] * 0.114f;
+        if (pLum > 0.005f) {
+          optical.albedo = Vec3F(
+              clamp(pColor[0], 0.06f, 0.96f),
+              clamp(pColor[1], 0.06f, 0.96f),
+              clamp(pColor[2], 0.06f, 0.96f));
+        }
+
+        // For non-overridden opaque blocks, gently scale absorption with material density/health
+        if (optical.opticalClass >= 0.70f && !opticalMaterials.contains(material.name)) {
+          float densityScale = clamp(pow(max(health, 0.5f) / 4.0f, 0.30f), 0.72f, 1.55f);
+          optical.absorption *= densityScale;
+        }
+
+        // For translucent chromatic materials without explicit per-material override, modulate absorption by chroma
+        if (optical.chromaticTransmission && !opticalMaterials.contains(material.name) && pLum > 0.05f) {
+          Vec3F normColor = optical.albedo / max(0.2f, max(optical.albedo[0], max(optical.albedo[1], optical.albedo[2])));
+          float meanAbs = (optical.absorption[0] + optical.absorption[1] + optical.absorption[2]) / 3.0f;
+          optical.absorption = Vec3F(
+              meanAbs * lerp(normColor[0], 1.65f, 0.45f),
+              meanAbs * lerp(normColor[1], 1.65f, 0.45f),
+              meanAbs * lerp(normColor[2], 1.65f, 0.45f));
+        }
+
+        // Apply per-material config override from /rendering/optical_materials.config
+        if (auto matOverride = opticalMaterials.ptr(material.name))
+          applyOpticalJson(optical, *matOverride);
+
+        // Apply mod/author inline "opticalProperties" directly inside the .material file
+        if (auto inlineOptical = matConfig.opt("opticalProperties"))
+          applyOpticalJson(optical, *inlineOptical);
+
+        material.opticalProfile = optical;
+      }
 
       if (material.id != materialId || !isRealMaterial(material.id))
         throw MaterialException(strf("Material id {} does not fall in the valid range\n", materialId));
@@ -484,6 +613,62 @@ Color MaterialDatabase::materialParticleColor(MaterialId materialId, MaterialHue
   auto color = getMaterialInfo(materialId)->particleColor;
   color.setHue(pfmod(color.hue() + materialHueToDegrees(hueShift) / 360.0f, 1.0f));
   return color;
+}
+
+void MaterialDatabase::resolveOpticalColors(MaterialOpticalProfile const& base, MaterialHue hueShift, MaterialColorVariant colorVariant, Vec3F& outAlbedo, Vec3F& outAbsorption) {
+  outAlbedo = base.albedo;
+  outAbsorption = base.absorption;
+
+  if (hueShift != 0) {
+    Color c = Color::rgbf(outAlbedo);
+    c.setHue(pfmod(c.hue() + materialHueToDegrees(hueShift) / 360.0f, 1.0f));
+    outAlbedo = c.toRgbF();
+    if (base.chromaticTransmission) {
+      float maxC = max(0.15f, max(outAlbedo[0], max(outAlbedo[1], outAlbedo[2])));
+      Vec3F norm = outAlbedo / maxC;
+      float meanAbs = (outAbsorption[0] + outAbsorption[1] + outAbsorption[2]) / 3.0f;
+      outAbsorption = Vec3F(
+          meanAbs * lerp(norm[0], 1.75f, 0.40f),
+          meanAbs * lerp(norm[1], 1.75f, 0.40f),
+          meanAbs * lerp(norm[2], 1.75f, 0.40f));
+    }
+  }
+
+  // Starbound paint tool colorVariants: 1=red, 2=blue, 3=green, 4=yellow, 5=orange, 6=pink, 7=black, 8=white
+  if (colorVariant >= 1 && colorVariant <= 8) {
+    static Vec3F const PaintPalette[9] = {
+      Vec3F(1.00f, 1.00f, 1.00f), // 0: default
+      Vec3F(0.94f, 0.18f, 0.16f), // 1: red
+      Vec3F(0.18f, 0.42f, 0.96f), // 2: blue
+      Vec3F(0.18f, 0.86f, 0.28f), // 3: green
+      Vec3F(0.96f, 0.90f, 0.18f), // 4: yellow
+      Vec3F(0.98f, 0.50f, 0.14f), // 5: orange
+      Vec3F(0.90f, 0.22f, 0.80f), // 6: pink
+      Vec3F(0.12f, 0.12f, 0.14f), // 7: black
+      Vec3F(0.95f, 0.95f, 0.96f)  // 8: white
+    };
+    Vec3F paint = PaintPalette[colorVariant];
+    float lum = outAlbedo[0] * 0.299f + outAlbedo[1] * 0.587f + outAlbedo[2] * 0.114f;
+    outAlbedo = paint * clamp(0.45f + lum * 0.65f, 0.25f, 1.0f);
+
+    if (base.chromaticTransmission) {
+      // Stained glass / painted translucent blocks transmit the painted wavelength and absorb complements!
+      if (colorVariant == 7) {
+        // Black-painted glass -> dark smoked glass
+        outAbsorption = Vec3F(0.95f, 0.95f, 0.92f);
+      } else if (colorVariant == 8) {
+        // White-painted glass -> clean frosted clear transmission
+        float m = min(0.18f, (base.absorption[0] + base.absorption[1] + base.absorption[2]) / 3.0f);
+        outAbsorption = Vec3F(m, m, m);
+      } else {
+        float baseScale = clamp((base.absorption[0] + base.absorption[1] + base.absorption[2]) / 3.0f, 0.08f, 0.75f);
+        outAbsorption = Vec3F(
+            baseScale * 0.45f + (1.0f - paint[0]) * 1.45f,
+            baseScale * 0.45f + (1.0f - paint[1]) * 1.45f,
+            baseScale * 0.45f + (1.0f - paint[2]) * 1.45f);
+      }
+    }
+  }
 }
 
 bool MaterialDatabase::isTilledMod(ModId modId) const {

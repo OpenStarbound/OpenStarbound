@@ -10,13 +10,181 @@
     "scissor" : false,
     "letterbox" : false
   },
-  "postProcessLayers": [],
-  "postProcessGroups": {},
+
+  "postProcessLayers" : [
+    {
+      "name" : "fancyLightingTrace",
+      "stage" : "lighting",
+      "group" : "fancyLighting",
+      "effects" : ["pt_direct", "pt_trace", "pt_temporal", "pt_denoise"],
+      "passes" : 1
+    },
+    {
+      "name" : "fancyLightingSky",
+      "stage" : "preWorld",
+      "group" : "fancyLighting",
+      "effects" : ["sky_atmo"],
+      "passes" : 1
+    },
+    {
+      "name" : "fancyLightingBgDepth",
+      "stage" : "postParallax",
+      "group" : "fancyLighting",
+      "effects" : ["bg_depth"],
+      "passes" : 1
+    },
+    {
+      "name" : "fancyLightingPost",
+      "stage" : "postWorld",
+      "group" : "fancyLighting",
+      "effects" : ["pt_shafts", "pt_post"],
+      "passes" : 1
+    }
+  ],
+
+  "postProcessGroups" : {
+    "fancyLighting" : {
+      "friendlyName" : "Path-Traced GI",
+      "bannerName" : "Path-Traced Spectral GI",
+      "enabledDefault" : true,
+      "configKey" : "newLighting",
+      "parameters" : {
+        "ptRayCount" : {
+          "label" : "Bounce Rays",
+          "type" : "slider",
+          "range" : [4, 24],
+          "delta" : 2,
+          "default" : 8,
+          "effects" : ["pt_trace"]
+        },
+        "ptWindowDiffusion" : {
+          "label" : "Window Diffusion",
+          "type" : "slider",
+          "range" : [0.2, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_trace"]
+        },
+        "ptBounceIntensity" : {
+          "label" : "Bounce Strength",
+          "type" : "slider",
+          "range" : [0.0, 2.5],
+          "delta" : 0.05,
+          "default" : 1.15,
+          "effects" : ["pt_direct", "pt_trace"]
+        },
+        "ptSpectralDispersion" : {
+          "label" : "Wavelength Shift",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_direct", "pt_trace", "pt_shafts"]
+        },
+        "ptPenetrationScale" : {
+          "label" : "Light Penetration",
+          "type" : "slider",
+          "range" : [0.4, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_direct", "pt_trace", "pt_shafts"]
+        },
+        "ptTranslucencyGlow" : {
+          "label" : "Translucency Glow",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_trace"]
+        },
+        "ptSoftShadowScale" : {
+          "label" : "Shadow Softness",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_trace"]
+        },
+        "ptTemporalBlend" : {
+          "label" : "Temporal Smooth",
+          "type" : "slider",
+          "range" : [0.0, 0.92],
+          "delta" : 0.02,
+          "default" : 0.84,
+          "effects" : ["pt_temporal"]
+        },
+        "ptDenoiseStrength" : {
+          "label" : "Spatial Denoise",
+          "type" : "slider",
+          "range" : [0.0, 1.5],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_denoise"]
+        },
+        "ptBloomIntensity" : {
+          "label" : "HDR Bloom",
+          "type" : "slider",
+          "range" : [0.0, 0.8],
+          "delta" : 0.02,
+          "default" : 0.26,
+          "effects" : ["pt_post"]
+        },
+        "ptSkyAtmosphere" : {
+          "label" : "Sky & Sunset",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["sky_atmo"]
+        },
+        "ptLightShafts" : {
+          "label" : "Light Shafts",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["pt_shafts", "pt_post"]
+        },
+        "ptDepthBlur" : {
+          "label" : "Parallax Blur",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 0.75,
+          "effects" : ["bg_depth"]
+        },
+        "ptEdgeBlur" : {
+          "label" : "Edge Lens Blur",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 0.40,
+          "effects" : ["pt_post"]
+        },
+        "ptNormalStrength" : {
+          "label" : "Normal Relief",
+          "type" : "slider",
+          "range" : [0.0, 2.0],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["world"]
+        },
+        "ptExposure" : {
+          "label" : "Light Exposure",
+          "type" : "slider",
+          "range" : [0.5, 1.8],
+          "delta" : 0.05,
+          "default" : 1.0,
+          "effects" : ["world"]
+        }
+      }
+    }
+  },
   
-  "worldScriptContexts":{},
-  "mainWorldScriptContexts":{},
-  "subWorldScriptContexts":{},
+  "worldScriptContexts" : {},
+  "mainWorldScriptContexts" : {},
+  "subWorldScriptContexts" : {},
   
-  "idleSubWorldExpireTime":10.0,
+  "idleSubWorldExpireTime" : 10.0,
   "subWorldUpdateMeasureWindow" : 0.5
 }

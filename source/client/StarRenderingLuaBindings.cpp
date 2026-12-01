@@ -54,6 +54,27 @@ LuaCallbacks LuaBindings::makeRenderingCallbacks(ClientApplication* app) {
   // not saved; should be loaded by Lua again
   callbacks.registerCallbackWithSignature<void, String, unsigned>("setPostProcessLayerPasses", bind(mem_fn(&ClientApplication::setPostProcessLayerPasses), app, _1, _2));
 
+  // World-space shader engine bindings
+  callbacks.registerCallback("setGlobalParameter", [app](String const& parameterName, RenderEffectParameter const& value) {
+    app->renderer()->setGlobalEffectParameter(parameterName, value);
+  });
+
+  callbacks.registerCallback("getGlobalParameter", [app](String const& parameterName) {
+    return app->renderer()->getGlobalEffectParameter(parameterName);
+  });
+
+  callbacks.registerCallback("reloadShaders", [app]() {
+    app->reloadShaders();
+  });
+
+  callbacks.registerCallback("currentEffect", [app]() {
+    return app->renderer()->currentEffectName();
+  });
+
+  callbacks.registerCallback("screenSize", [app]() {
+    return app->renderer()->screenSize();
+  });
+
   return callbacks;
 }
 

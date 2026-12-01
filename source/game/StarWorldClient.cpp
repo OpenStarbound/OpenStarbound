@@ -580,11 +580,331 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
   RectI tileRange = window.padded(bufferTiles);
   renderData.tileMinPosition = tileRange.min();
 
-  if (!m_fullBright) {
+  auto particleLightSources = m_particles->lightSources();
+  bool fancyLighting = Root::singleton().configuration()->get("newLighting").optBool().value(true);
+
+  // Extract world-space optical material grids and dynamic light buffer for the GPU shader engine
+  {
+    constexpr int ShaderGridPadding = 32;
+    constexpr size_t MaxGpuLights = 256;
+
+    RectI gridRect = window.padded(ShaderGridPadding);
+    Vec2I gridOrigin = gridRect.min();
+    unsigned gridW = (unsigned)max(1, gridRect.width());
+    unsigned gridH = (unsigned)max(1, gridRect.height());
+
+    auto& sd = renderData.shaderData;
+    sd.tileGridOrigin = gridOrigin;
+    sd.tileGridSize = Vec2U(gridW, gridH);
+    if (sd.tileOptical.size() != sd.tileGridSize)
+      sd.tileOptical.reset(sd.tileGridSize, PixelFormat::RGBA_F);
+    if (sd.tileAlbedo.size() != sd.tileGridSize)
+      sd.tileAlbedo.reset(sd.tileGridSize, PixelFormat::RGBA32);
+    if (sd.tileBackground.size() != sd.tileGridSize)
+      sd.tileBackground.reset(sd.tileGridSize, PixelFormat::RGBA32);
+    if (sd.tileEmission.size() != sd.tileGridSize)
+      sd.tileEmission.reset(sd.tileGridSize, PixelFormat::RGBA_F);
+    if (sd.tileShape.size() != sd.tileGridSize)
+      sd.tileShape.reset(sd.tileGridSize, PixelFormat::RGBA32);
+
+    float* opticalData = (float*)sd.tileOptical.data();
+    uint8_t* albedoData = sd.tileAlbedo.data();
+    uint8_t* bgData = sd.tileBackground.data();
+    float* emissionData = (float*)sd.tileEmission.data();
+    uint8_t* shapeData = sd.tileShape.data();
+
+    auto materialDatabase = Root::singleton().materialDatabase();
+    auto liquidsDatabase = Root::singleton().liquidsDatabase();
+
+    // Computes Starbound's slopedmaterialtemplate.config 8-bit corner cut mask for sloped tiles
+    auto computeSlopeMask = [&](int wx, int wy, MaterialId selfMat, bool foreground) -> uint8_t {
+      auto eq = [&](int dx, int dy) -> bool {
+        auto const& nt = m_tileArray->tile(Vec2I(wx + dx, wy + dy));
+        return (foreground ? nt.foreground : nt.background) == selfMat;
+      };
+      bool hasL  = eq(-1,  0), hasR  = eq( 1,  0), hasU  = eq( 0,  1), hasD  = eq( 0, -1);
+      bool hasUL = eq(-1,  1), hasUR = eq( 1,  1), hasLL = eq(-1, -1), hasLR = eq( 1, -1);
+      uint8_t mask = 0;
+      if (!hasL && !hasU && !hasUL)
+        mask |= (hasLL || hasUR) ? (1u << 0) : (1u << 4);
+      if (!hasR && !hasU && !hasUR)
+        mask |= (hasLR || hasUL) ? (1u << 1) : (1u << 5);
+      if (!hasL && !hasD && !hasLL)
+        mask |= (hasUL || hasLR) ? (1u << 2) : (1u << 6);
+      if (!hasR && !hasD && !hasLR)
+        mask |= (hasUR || hasLL) ? (1u << 3) : (1u << 7);
+      return mask;
+    };
+
+    m_tileArray->tileEvalColumnsParallel(gridRect, [&](Vec2I const& pos, ClientTile const* column, size_t ySize) {
+      int gx = pos[0] - gridOrigin[0];
+      if (gx < 0 || gx >= (int)gridW)
+        return;
+
+      for (size_t y = 0; y < ySize; ++y) {
+        int gy = pos[1] + (int)y - gridOrigin[1];
+        if (gy < 0 || gy >= (int)gridH)
+          continue;
+
+        auto const& tile = column[y];
+        size_t idx = ((size_t)gy * gridW + (size_t)gx) * 4;
+        int wx = pos[0];
+        int wy = pos[1] + (int)y;
+
+        Vec3F fgAbs(0.0f, 0.0f, 0.0f);
+        Vec3F fgAlbedo(0.0f, 0.0f, 0.0f);
+        float optClass = 0.0f;
+        float reflectivity = 0.0f;
+        float specularity = 0.25f;
+        uint8_t fgSlopeMask = 0;
+        float liquidFill = (tile.liquid.liquid != EmptyLiquidId && tile.liquid.level > 0.02f)
+            ? clamp(tile.liquid.level, 0.0f, 1.0f) : 0.0f;
+
+        if (isRealMaterial(tile.foreground) || tile.foreground == StructureMaterialId) {
+          auto const& prof = materialDatabase->materialOpticalProfile(tile.foreground);
+          MaterialDatabase::resolveOpticalColors(prof, tile.foregroundHueShift, tile.foregroundColorVariant, fgAlbedo, fgAbs);
+          optClass = prof.opticalClass;
+          reflectivity = prof.reflectivity;
+          specularity = prof.specularity;
+          if (prof.isSloped)
+            fgSlopeMask = computeSlopeMask(wx, wy, tile.foreground, true);
+        } else if (!tile.foregroundLightTransparent) {
+          // Closed doors and solid dynamic/object collision tiles (ObjectSolidMaterialId / CollisionKind::Dynamic)
+          fgAbs = Vec3F(1.35f, 1.65f, 2.05f);
+          fgAlbedo = Vec3F(0.46f, 0.37f, 0.28f);
+          optClass = 0.90f;
+          reflectivity = 0.55f;
+          specularity = 0.40f;
+        } else if (liquidFill > 0.0f) {
+          if (auto liq = liquidsDatabase->liquidSettings(tile.liquid.liquid)) {
+            fgAbs = liq->opticalAbsorption * (0.35f + 0.65f * liquidFill);
+            fgAlbedo = Vec3F(liq->liquidColor[0] / 255.0f, liq->liquidColor[1] / 255.0f, liq->liquidColor[2] / 255.0f);
+            optClass = 0.05f + 0.18f * liquidFill;
+            reflectivity = liq->opticalScatter * liquidFill;
+            specularity = 0.80f;
+          }
+        }
+
+        opticalData[idx + 0] = fgAbs[0];
+        opticalData[idx + 1] = fgAbs[1];
+        opticalData[idx + 2] = fgAbs[2];
+        opticalData[idx + 3] = optClass;
+
+        albedoData[idx + 0] = (uint8_t)clamp<int>((int)(fgAlbedo[0] * 255.0f + 0.5f), 0, 255);
+        albedoData[idx + 1] = (uint8_t)clamp<int>((int)(fgAlbedo[1] * 255.0f + 0.5f), 0, 255);
+        albedoData[idx + 2] = (uint8_t)clamp<int>((int)(fgAlbedo[2] * 255.0f + 0.5f), 0, 255);
+        albedoData[idx + 3] = (uint8_t)clamp<int>((int)(reflectivity * 255.0f + 0.5f), 0, 255);
+
+        Vec3F bgAlbedo(0.0f, 0.0f, 0.0f);
+        float bgOpacity = 0.0f;
+        uint8_t bgSlopeMask = 0;
+        if (isRealMaterial(tile.background) || tile.background == StructureMaterialId) {
+          auto const& bgProf = materialDatabase->materialOpticalProfile(tile.background);
+          Vec3F unusedBgAbs;
+          MaterialDatabase::resolveOpticalColors(bgProf, tile.backgroundHueShift, tile.backgroundColorVariant, bgAlbedo, unusedBgAbs);
+          if (tile.backgroundLightTransparent)
+            bgOpacity = bgProf.chromaticTransmission ? 0.35f : 0.15f;
+          else
+            bgOpacity = 1.0f;
+          if (bgProf.isSloped)
+            bgSlopeMask = computeSlopeMask(wx, wy, tile.background, false);
+          if (optClass <= 0.01f)
+            specularity = bgProf.specularity;
+        }
+
+        bgData[idx + 0] = (uint8_t)clamp<int>((int)(bgAlbedo[0] * 255.0f + 0.5f), 0, 255);
+        bgData[idx + 1] = (uint8_t)clamp<int>((int)(bgAlbedo[1] * 255.0f + 0.5f), 0, 255);
+        bgData[idx + 2] = (uint8_t)clamp<int>((int)(bgAlbedo[2] * 255.0f + 0.5f), 0, 255);
+        bgData[idx + 3] = (uint8_t)clamp<int>((int)(bgOpacity * 255.0f + 0.5f), 0, 255);
+
+        shapeData[idx + 0] = fgSlopeMask;
+        shapeData[idx + 1] = bgSlopeMask;
+        shapeData[idx + 2] = (uint8_t)clamp<int>((int)(specularity * 255.0f + 0.5f), 0, 255);
+        shapeData[idx + 3] = 255;
+
+        Vec3F emit(0.0f, 0.0f, 0.0f);
+        if (tile.foreground != EmptyMaterialId || tile.foregroundMod != NoModId)
+          emit += materialDatabase->radiantLight(tile.foreground, tile.foregroundMod);
+        if (liquidFill > 0.0f)
+          emit += liquidsDatabase->radiantLight(tile.liquid);
+        if (tile.foregroundLightTransparent && (tile.background != EmptyMaterialId || tile.backgroundMod != NoModId))
+          emit += materialDatabase->radiantLight(tile.background, tile.backgroundMod);
+
+        emissionData[idx + 0] = emit[0];
+        emissionData[idx + 1] = emit[1];
+        emissionData[idx + 2] = emit[2];
+        emissionData[idx + 3] = liquidFill;
+      }
+    });
+
+    // Pack dynamic world light sources (entities + particles) in grid-relative coordinates
+    struct PackedGpuLight {
+      Vec2F gridPos;
+      float radius;
+      float flags;
+      Vec3F color;
+      float intensity;
+      Vec2F beamDir;
+      float pointBeam;
+      float beamAmbience;
+      float emitterRadius;
+      float priority;
+    };
+
+    Vec2F gridCenter((float)gridW * 0.5f, (float)gridH * 0.5f);
+    List<PackedGpuLight> gpuLights;
+    gpuLights.reserve(renderLightSources.size() + particleLightSources.size());
+
+    auto resolveGridPos = [&](Vec2F const& pos) -> Vec2F {
+      float xFloor = floor(pos[0]);
+      float xOffset = (float)m_geometry.pdiff((int)xFloor, gridOrigin[0]) + (pos[0] - xFloor);
+      return Vec2F(xOffset, pos[1] - (float)gridOrigin[1]);
+    };
+
+    for (auto const& light : renderLightSources) {
+      float maxI = max(light.color[0], max(light.color[1], light.color[2]));
+      if (maxI <= 0.004f)
+        continue;
+      Vec2F gp = resolveGridPos(light.position);
+      float baseRange = (light.type == LightType::Point) ? 38.0f
+          : (light.type == LightType::PointAsSpread ? 34.0f : 30.0f);
+      float radius = clamp(maxI * baseRange, 6.0f, 48.0f);
+      if (gp[0] < -radius || gp[0] > (float)gridW + radius || gp[1] < -radius || gp[1] > (float)gridH + radius)
+        continue;
+      Vec2F beamDir = Vec2F(1.0f, 0.0f).rotate(light.beamAngle);
+      float emitterRadius = (light.type == LightType::Point && light.pointBeam > 0.25f) ? 0.22f
+          : (light.type == LightType::Point ? 0.34f : 0.48f);
+      float distSq = (gp - gridCenter).magnitudeSquared();
+      float priority = (maxI * radius) / (1.0f + distSq * 0.0025f);
+      gpuLights.append(PackedGpuLight{
+          gp, radius, (float)(uint8_t)light.type,
+          light.color, maxI,
+          beamDir, light.pointBeam, light.beamAmbience,
+          emitterRadius, priority
+        });
+    }
+
+    // Cluster nearby particle/projectile lights so dense trails don't stack blinding additive energy or bloat GPU loops
+    struct ParticleCluster {
+      Vec2F posSum;
+      float weightSum;
+      Vec3F maxColor;
+      Vec3F sumColor;
+      int count;
+    };
+    List<ParticleCluster> particleClusters;
+    constexpr float ClusterDistSq = 2.25f; // 1.5 tiles merge radius
+
+    for (auto const& pl : particleLightSources) {
+      float maxI = max(pl.second[0], max(pl.second[1], pl.second[2]));
+      if (maxI <= 0.008f)
+        continue;
+      Vec2F gp = resolveGridPos(pl.first);
+      if (gp[0] < -20.0f || gp[0] > (float)gridW + 20.0f || gp[1] < -20.0f || gp[1] > (float)gridH + 20.0f)
+        continue;
+
+      bool merged = false;
+      for (auto& c : particleClusters) {
+        Vec2F center = c.posSum / c.weightSum;
+        if ((gp - center).magnitudeSquared() <= ClusterDistSq) {
+          c.posSum += gp * maxI;
+          c.weightSum += maxI;
+          c.maxColor = vmax(c.maxColor, pl.second);
+          c.sumColor += pl.second;
+          ++c.count;
+          merged = true;
+          break;
+        }
+      }
+      if (!merged) {
+        particleClusters.append(ParticleCluster{gp * maxI, maxI, pl.second, pl.second, 1});
+      }
+    }
+
+    for (auto const& c : particleClusters) {
+      Vec2F gp = c.posSum / c.weightSum;
+      // Soft logarithmic boost for multi-particle trails instead of raw additive explosion
+      float extraBoost = 1.0f + 0.16f * logf((float)c.count);
+      Vec3F col = c.maxColor * extraBoost;
+      float maxI = max(col[0], max(col[1], col[2]));
+      float radius = clamp(maxI * 15.0f, 3.0f, 20.0f);
+      if (gp[0] < -radius || gp[0] > (float)gridW + radius || gp[1] < -radius || gp[1] > (float)gridH + radius)
+        continue;
+      float distSq = (gp - gridCenter).magnitudeSquared();
+      float priority = (maxI * radius * 0.65f) / (1.0f + distSq * 0.003f);
+      gpuLights.append(PackedGpuLight{
+          gp, radius, 3.0f,
+          col, maxI,
+          Vec2F(1.0f, 0.0f), 0.0f, 1.0f,
+          0.36f, priority
+        });
+    }
+
+    constexpr size_t MaxActiveGpuLights = 128;
+    if (gpuLights.size() > MaxActiveGpuLights) {
+      std::partial_sort(gpuLights.begin(), gpuLights.begin() + MaxActiveGpuLights, gpuLights.end(),
+          [](PackedGpuLight const& a, PackedGpuLight const& b) { return a.priority > b.priority; });
+      gpuLights.resize(MaxActiveGpuLights);
+    }
+
+    sd.lightCount = (uint32_t)gpuLights.size();
+    unsigned lightTexH = max<unsigned>(1, (unsigned)gpuLights.size());
+    if (sd.lightData.size() != Vec2U(4, lightTexH))
+      sd.lightData.reset(Vec2U(4, lightTexH), PixelFormat::RGBA_F);
+    float* ldata = (float*)sd.lightData.data();
+    if (gpuLights.empty()) {
+      std::fill(ldata, ldata + 16, 0.0f);
+    } else {
+      for (size_t i = 0; i < gpuLights.size(); ++i) {
+        auto const& l = gpuLights[i];
+        float* row = ldata + i * 16;
+        row[0] = l.gridPos[0];   row[1] = l.gridPos[1];   row[2] = l.radius;        row[3] = l.flags;
+        row[4] = l.color[0];     row[5] = l.color[1];     row[6] = l.color[2];      row[7] = l.intensity;
+        row[8] = l.beamDir[0];   row[9] = l.beamDir[1];   row[10] = l.pointBeam;    row[11] = l.beamAmbience;
+        row[12] = l.emitterRadius; row[13] = 1.0f;        row[14] = 0.0f;           row[15] = 0.0f;
+      }
+    }
+
+    // World environment & sun/moon lighting parameters
+    sd.worldTime = (float)m_currentTime;
+    sd.timeOfDay = m_sky->timeOfDay();
+    sd.dayCycle = m_sky->dayCycle();
+    sd.dayLevel = m_sky->dayLevel();
+    sd.skyAlpha = m_sky->skyAlpha();
+    sd.inSpace = m_sky->inSpace() || m_sky->type() == SkyType::Atmosphereless;
+    sd.undergroundLevel = m_worldTemplate->undergroundLevel();
+    sd.environmentLight = m_sky->environmentLight().toRgbF();
+
+    float orbitAngle = m_sky->orbitAngle();
+    float sunX = cos(orbitAngle);
+    float sunSin = sin(orbitAngle);
+    // Smooth, branchless 24-hour light direction tracking Starbound's real sun orbit:
+    // Day (sunSin >= 0): right horizon (dawn) -> zenith (noon) -> left horizon (dusk)
+    // Night (sunSin < 0): smoothly sweeps overhead as gentle moonlight with zero snaps or flicker
+    Vec2F rawSunDir(sunX, 0.32f + 0.68f * fabs(sunSin));
+    sd.sunDirection = rawSunDir.normalized();
+
+    if (m_sky->inSpace() || m_sky->type() == SkyType::Atmosphereless) {
+      sd.sunColor = sd.environmentLight * 0.85f;
+    } else {
+      float dayFactor = clamp(sd.dayLevel, 0.0f, 1.0f);
+      float horizonWarmth = clamp(1.0f - fabs(sunSin) * 1.4f, 0.0f, 1.0f);
+      Vec3F dayTint(1.04f, 1.01f, 0.97f);
+      Vec3F sunsetTint(1.32f, 0.88f, 0.58f);
+      Vec3F nightTint(0.76f, 0.86f, 1.14f);
+      Vec3F baseTint = lerp(dayFactor, nightTint, dayTint);
+      float twilightWeight = horizonWarmth * clamp(dayFactor * 2.2f, 0.0f, 1.0f);
+      Vec3F finalTint = lerp(twilightWeight, baseTint, sunsetTint);
+      sd.sunColor = sd.environmentLight.piecewiseMultiply(finalTint);
+    }
+    sd.valid = true;
+  }
+
+  if (!m_fullBright && !fancyLighting) {
     {
       MutexLocker m_prepLocker(m_lightMapPrepMutex);
       m_pendingLights = std::move(renderLightSources);
-      m_pendingParticleLights = m_particles->lightSources();
+      m_pendingParticleLights = std::move(particleLightSources);
       m_pendingLightRange = window.padded(1);
       m_pendingLightReady = true;
     } //Kae: Padded by one to fix light spread issues at the edges of the frame.

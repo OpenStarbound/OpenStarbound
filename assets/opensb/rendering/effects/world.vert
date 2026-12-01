@@ -10,6 +10,8 @@ uniform bool vertexRounding;
 uniform vec2 lightMapSize;
 uniform vec2 lightMapScale;
 uniform vec2 lightMapOffset;
+uniform vec2 worldScreenMin;
+uniform vec2 worldScreenSize;
 
 in vec2 vertexPosition;
 in vec2 vertexTextureCoordinate;
@@ -21,6 +23,8 @@ flat out int fragmentTextureIndex;
 out vec4 fragmentColor;
 out float fragmentLightMapMultiplier;
 out vec2 fragmentLightMapCoordinate;
+out vec2 fragmentScreenUv;
+out vec2 fragmentWorldPosition;
 
 void main() {
   vec2 screenPosition = (vertexTransform * vec3(vertexPosition, 1.0)).xy;
@@ -31,10 +35,14 @@ void main() {
     if (((vertexData >> 4) & 0x1) == 1)
       screenPosition.y = round(screenPosition.y);
   }
-  
+
   fragmentLightMapMultiplier = float((vertexData >> 2) & 0x1);
   int vertexTextureIndex = vertexData & 0x3;
   fragmentLightMapCoordinate = (screenPosition - lightMapOffset) / lightMapScale;
+
+  fragmentScreenUv = screenPosition / max(screenSize, vec2(1.0));
+  fragmentWorldPosition = worldScreenMin + fragmentScreenUv * worldScreenSize;
+
   if (vertexTextureIndex == 3)
     fragmentTextureCoordinate = vertexTextureCoordinate / textureSize3;
   else if (vertexTextureIndex == 2)

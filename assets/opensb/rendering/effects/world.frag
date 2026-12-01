@@ -4,18 +4,60 @@ uniform sampler2D texture0;
 uniform sampler2D texture1;
 uniform sampler2D texture2;
 uniform sampler2D texture3;
+uniform vec2 textureSize0;
+uniform vec2 textureSize1;
+uniform vec2 textureSize2;
+uniform vec2 textureSize3;
 uniform bool lightMapEnabled;
 uniform vec2 lightMapSize;
 uniform sampler2D lightMap;
 uniform float lightMapMultiplier;
+
+// World-space path-traced lighting & normal shading inputs
+uniform sampler2D ptLightMap;
+uniform vec2 ptLightMapSize;
+uniform sampler2D worldTileShape;
+uniform vec2 tileGridOrigin;
+uniform vec2 tileGridSize;
+uniform vec2 worldSize;
+uniform vec2 sunDirection;
+uniform vec3 environmentLight;
+uniform bool fancyLightingEnabled;
+uniform bool monochromeLighting;
+uniform float ptExposure;
+uniform float ptNormalStrength;
 
 in vec2 fragmentTextureCoordinate;
 flat in int fragmentTextureIndex;
 in vec4 fragmentColor;
 in float fragmentLightMapMultiplier;
 in vec2 fragmentLightMapCoordinate;
+in vec2 fragmentScreenUv;
+in vec2 fragmentWorldPosition;
 
 out vec4 outColor;
+
+vec4 sampleAtlas(vec2 uv) {
+  if (fragmentTextureIndex == 3)
+    return texture(texture3, uv);
+  else if (fragmentTextureIndex == 2)
+    return texture(texture2, uv);
+  else if (fragmentTextureIndex == 1)
+    return texture(texture1, uv);
+  else
+    return texture(texture0, uv);
+}
+
+vec2 activeTextureSize() {
+  if (fragmentTextureIndex == 3)
+    return textureSize3;
+  else if (fragmentTextureIndex == 2)
+    return textureSize2;
+  else if (fragmentTextureIndex == 1)
+    return textureSize1;
+  else
+    return textureSize0;
+}
 
 vec4 cubic(float v) {
   vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;
@@ -55,34 +97,114 @@ vec4 bicubicSample(sampler2D tex, vec2 texcoord, vec2 texscale) {
     mix(sample1, sample0, sx), sy);
 }
 
-vec3 sampleLight(vec2 coord, vec2 scale) {
-  //soften super bright lights a little
+vec3 sampleClassicLight(vec2 coord, vec2 scale) {
   const float threshold = 1.0;
   vec3 rgb = bicubicSample(lightMap, coord, scale).rgb;
   vec3 lower = min(rgb, threshold);
   vec3 upper = max(rgb, threshold) - threshold;
-  return lower + (upper / (vec3(1.) + upper));
+  return lower + (upper / (vec3(1.0) + upper));
+}
+
+vec3 samplePathTracedLight(vec2 screenUv) {
+  vec2 uv = clamp(screenUv, vec2(0.0), vec2(1.0));
+  vec2 ptSize = max(ptLightMapSize, vec2(1.0));
+  vec3 rgb = max(bicubicSample(ptLightMap, uv * ptSize, 1.0 / ptSize).rgb, vec3(0.0)) * max(ptExposure, 0.05);
+  if (monochromeLighting) {
+    float l = dot(rgb, vec3(0.299, 0.587, 0.114));
+    rgb = vec3(l);
+  }
+  const float knee = 1.15;
+  vec3 lower = min(rgb, vec3(knee));
+  vec3 upper = max(rgb - vec3(knee), vec3(0.0));
+  return lower + (upper * 1.35) / (vec3(1.0) + upper * 0.85);
+}
+
+float texLum(vec4 c, float centerH) {
+  // Recessed bevel at transparent sprite borders prevents dark-halo artifacts
+  return (c.a > 0.35) ? dot(c.rgb, vec3(0.299, 0.587, 0.114)) : (centerH - 0.12);
+}
+
+// Compute per-pixel texture normal relief + material-aware specular glint using the world light gradient!
+vec3 applyPerPixelNormalShading(vec4 centerTex, vec3 baseColor, vec3 lightRgb, vec2 screenUv) {
+  if (ptNormalStrength <= 0.01)
+    return baseColor * lightRgb;
+
+  vec2 invTexSize = 1.0 / max(activeTextureSize(), vec2(1.0));
+  float hC = dot(centerTex.rgb, vec3(0.299, 0.587, 0.114));
+  float hL = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(-invTexSize.x,  0.0)), hC);
+  float hR = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( invTexSize.x,  0.0)), hC);
+  float hD = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( 0.0, -invTexSize.y)), hC);
+  float hU = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( 0.0,  invTexSize.y)), hC);
+
+  // Tangent-space normal derived from pixel-art heightfield
+  float bumpScale = 2.6 * clamp(ptNormalStrength, 0.0, 2.0);
+  vec3 N = normalize(vec3((hL - hR) * bumpScale, (hD - hU) * bumpScale, 1.0));
+
+  // Extract dominant 2D world light direction from local ptLightMap luminance gradient
+  vec2 ptStep = 1.75 / max(ptLightMapSize, vec2(1.0));
+  float lL = dot(texture(ptLightMap, clamp(screenUv + vec2(-ptStep.x,  0.0), vec2(0.0), vec2(1.0))).rgb, vec3(0.299, 0.587, 0.114));
+  float lR = dot(texture(ptLightMap, clamp(screenUv + vec2( ptStep.x,  0.0), vec2(0.0), vec2(1.0))).rgb, vec3(0.299, 0.587, 0.114));
+  float lD = dot(texture(ptLightMap, clamp(screenUv + vec2( 0.0, -ptStep.y), vec2(0.0), vec2(1.0))).rgb, vec3(0.299, 0.587, 0.114));
+  float lU = dot(texture(ptLightMap, clamp(screenUv + vec2( 0.0,  ptStep.y), vec2(0.0), vec2(1.0))).rgb, vec3(0.299, 0.587, 0.114));
+
+  vec2 grad = vec2(lR - lL, lU - lD);
+  float gradMag = length(grad);
+  // Blend with sunDirection when gradient is weak (e.g. bright open outdoor daylight)
+  float envStrength = dot(environmentLight, vec3(0.299, 0.587, 0.114));
+  vec2 lightDir2D = grad * 14.0 + sunDirection * (0.35 * envStrength + 0.12);
+  float dirLen = length(lightDir2D);
+  vec2 normDir2D = (dirLen > 0.001) ? (lightDir2D / dirLen) : vec2(0.0, 1.0);
+  float directionalConfidence = clamp(gradMag * 7.5 + envStrength * 0.55, 0.20, 1.0);
+
+  vec3 L = normalize(vec3(normDir2D * 0.85, 0.72));
+  float ndl = clamp(dot(N, L), 0.0, 1.0);
+
+  // Diffuse micro-relief: brightens light-facing pixel bevels, subtly deepens opposite crevices
+  float reliefAmount = clamp(0.45 * ptNormalStrength * directionalConfidence, 0.0, 0.75);
+  float diffuseFactor = mix(1.0, 0.68 + 0.56 * ndl, reliefAmount);
+
+  // Material-aware Blinn-Phong micro-specular (metal/glass/crystal/ice/slime gleam; dirt/wood stay matte)
+  vec2 gd = fragmentWorldPosition - tileGridOrigin;
+  if (worldSize.x > 1.0) {
+    float halfW = worldSize.x * 0.5;
+    if (gd.x > halfW) gd.x -= worldSize.x;
+    else if (gd.x < -halfW) gd.x += worldSize.x;
+  }
+  ivec2 maxCell = max(ivec2(0), ivec2(tileGridSize + vec2(0.5)) - ivec2(1));
+  ivec2 cell = clamp(ivec2(floor(gd)), ivec2(0), maxCell);
+  float specHint = texelFetch(worldTileShape, cell, 0).b;
+
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), 18.0);
+  // Highlight edge/bevel pixels slightly more than flat uniform patches
+  float edgeDetail = clamp(length(vec2(hL - hR, hD - hU)) * 3.5, 0.0, 1.0);
+  vec3 specular = lightRgb * (spec * specHint * edgeDetail * 0.42 * ptNormalStrength * directionalConfidence);
+
+  return baseColor * lightRgb * diffuseFactor + specular;
 }
 
 void main() {
-  vec4 texColor;
-  if (fragmentTextureIndex == 3)
-    texColor = texture(texture3, fragmentTextureCoordinate);
-  else if (fragmentTextureIndex == 2)
-    texColor = texture(texture2, fragmentTextureCoordinate);
-  else if (fragmentTextureIndex == 1)
-    texColor = texture(texture1, fragmentTextureCoordinate);
-  else
-    texColor = texture(texture0, fragmentTextureCoordinate);
+  vec4 texColor = sampleAtlas(fragmentTextureCoordinate);
 
   if (texColor.a <= 0.0)
     discard;
 
   vec4 finalColor = texColor * fragmentColor;
   float finalLightMapMultiplier = fragmentLightMapMultiplier * lightMapMultiplier;
-  if (texColor.a == 0.99607843137)
+
+  // Magic Starbound fullbright alpha (254 / 255)
+  if (abs(texColor.a - 0.99607843137) < 0.002) {
     finalColor.a = fragmentColor.a;
-  else if (lightMapEnabled && finalLightMapMultiplier > 0.0)
-    finalColor.rgb *= sampleLight(fragmentLightMapCoordinate, 1.0 / lightMapSize) * finalLightMapMultiplier;
+    if (fancyLightingEnabled)
+      finalColor.rgb *= 1.18;
+  } else if (lightMapEnabled && finalLightMapMultiplier > 0.0) {
+    if (fancyLightingEnabled) {
+      vec3 lightRgb = samplePathTracedLight(fragmentScreenUv) * finalLightMapMultiplier;
+      finalColor.rgb = applyPerPixelNormalShading(texColor, finalColor.rgb, lightRgb, fragmentScreenUv);
+    } else {
+      finalColor.rgb *= sampleClassicLight(fragmentLightMapCoordinate, 1.0 / max(lightMapSize, vec2(1.0))) * finalLightMapMultiplier;
+    }
+  }
   outColor = finalColor;
 }

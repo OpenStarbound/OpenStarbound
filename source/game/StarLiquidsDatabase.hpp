@@ -28,6 +28,8 @@ struct LiquidSettings {
   unsigned tickDelta;
   Vec4B liquidColor;
   Vec3F radiantLightLevel;
+  Vec3F opticalAbsorption = Vec3F(0.24f, 0.14f, 0.10f);
+  float opticalScatter = 0.35f;
   ItemDescriptor itemDrop;
   JsonArray statusEffects;
 

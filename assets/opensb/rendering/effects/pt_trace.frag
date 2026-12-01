@@ -1,0 +1,245 @@
+#version 140
+
+#include "/rendering/lib/worldspace.glsl"
+
+uniform sampler2D ptDirectTex;
+uniform vec2 ptDirectSize;
+
+uniform float ptRayCount;
+uniform float ptBounceIntensity;
+uniform float ptSpectralDispersion;
+uniform float ptPenetrationScale;
+uniform float ptTranslucencyGlow;
+uniform float ptSoftShadowScale;
+uniform float ptWindowDiffusion;
+
+in vec2 fragmentUv;
+in vec2 fragmentWorldPosition;
+
+out vec4 outColor;
+
+vec3 sampleDirectCache(ivec2 cell) {
+  ivec2 maxC = max(ivec2(0), ivec2(ptDirectSize + vec2(0.5)) - ivec2(1));
+  return texelFetch(ptDirectTex, clamp(cell, ivec2(0), maxC), 0).rgb;
+}
+
+void main() {
+  vec2 worldPos = fragmentWorldPosition;
+  vec2 gridPos = worldToGridPos(worldPos);
+  ivec2 selfCell = ivec2(floor(gridPos));
+
+  vec4 selfOpt = fetchSlopedOpticalAt(gridPos);
+  vec4 selfAlb = fetchTileAlbedo(selfCell);
+  vec4 selfBg  = fetchSlopedBackgroundAt(gridPos);
+  vec4 selfEmit = fetchTileEmission(selfCell);
+
+  bool inSolid = selfOpt.a >= 0.70;
+  bool inTranslucent = (selfOpt.a > 0.01 && selfOpt.a < 0.70);
+  vec2 surfNormal = inSolid ? estimateSurfaceNormal(selfCell) : vec2(0.0, 1.0);
+
+  // Spatiotemporal low-discrepancy jitter
+  float ign = interleavedGradientNoise(gl_FragCoord.xy, frameIndex);
+  vec2 rand2 = hash22(gl_FragCoord.xy + vec2(float(frameIndex & 255) * 17.3, float((frameIndex >> 3) & 255) * 31.7));
+
+  // =========================================================================
+  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Soft Shadows + Spectral Beer-Lambert)
+  // =========================================================================
+  vec3 directLight = vec3(0.0);
+  vec3 particleLight = vec3(0.0);
+  int count = min(lightCount, 128);
+
+  for (int i = 0; i < count; ++i) {
+    WorldLight l = fetchWorldLight(i);
+    vec2 toLight = l.gridPos - gridPos;
+    float distSq = dot(toLight, toLight);
+    if (distSq >= l.radius * l.radius)
+      continue;
+
+    float dist = sqrt(distSq);
+    float atten = computeLightAttenuation(l, toLight, dist, distSq);
+    if (atten * l.intensity < 0.0035)
+      continue;
+
+    // Soft-shadow emitter disk jitter
+    float lAngle = fract(ign + float(i) * 0.6180339887) * TWO_PI;
+    float lRad = sqrt(fract(rand2.x + float(i) * 0.381966)) * l.emitterRadius * ptSoftShadowScale;
+    vec2 jitteredTarget = l.gridPos + vec2(cos(lAngle), sin(lAngle)) * min(lRad, dist * 0.45);
+
+    vec3 trans = traceSpectralTransmittance(
+        gridPos, jitteredTarget, ptSpectralDispersion, ptPenetrationScale, 36);
+
+    float ndl = 1.0;
+    if (inSolid && dist > 0.05) {
+      vec2 lightDir = toLight / dist;
+      ndl = mix(0.80, 1.12, clamp(dot(surfNormal, lightDir) * 0.5 + 0.5, 0.0, 1.0));
+    }
+
+    vec3 contrib = l.color * (atten * ndl) * trans;
+    if (l.flags > 2.5) {
+      // Soft non-stacking cap for particle/projectile lights (stylish without blinding!)
+      particleLight = max(particleLight, contrib) + min(particleLight, contrib) * 0.25;
+    } else {
+      directLight += contrib;
+    }
+  }
+  directLight += particleLight;
+
+  // =========================================================================
+  // 2) DIFFUSED ANGLED SUNLIGHT / MOONLIGHT (Wide Diffusion Cone, Never Rigid Bars)
+  // =========================================================================
+  // Widen the sunbeam angular spread naturally so window shafts fan out softly at an angle
+  float baseSpread = (0.34 + 0.32 * clamp(ptWindowDiffusion, 0.0, 2.0)) * max(0.35, ptSoftShadowScale);
+  float sunJitterAngle = (ign - 0.5) * baseSpread;
+  float cs = cos(sunJitterAngle);
+  float sn = sin(sunJitterAngle);
+  vec2 jitteredSunDir = vec2(sunDirection.x * cs - sunDirection.y * sn,
+                             sunDirection.x * sn + sunDirection.y * cs);
+  vec3 skyLight = evaluateSkyContribution(
+      gridPos, jitteredSunDir, ptSpectralDispersion, ptPenetrationScale, 24);
+
+  // =========================================================================
+  // 3) MULTI-BOUNCE PATH-TRACED GI + OMNIDIRECTIONAL WINDOW DIFFUSION + TRANSLUCENCY
+  //    (Uses infinite-bounce ptDirect cache -> zero nested 2nd-bounce loop -> 5x faster!)
+  // =========================================================================
+  vec3 indirectLight = vec3(0.0);
+  int numRays = clamp(int(ptRayCount + 0.5), 4, 24);
+  float baseAngle = ign * TWO_PI + float(frameIndex & 63) * GOLDEN_ANGLE;
+
+  if (ptBounceIntensity > 0.01) {
+    for (int r = 0; r < 24; ++r) {
+      if (r >= numRays)
+        break;
+
+      float stratum = (float(r) + fract(rand2.y + float(r) * 0.317)) / float(numRays);
+      float angle = baseAngle + stratum * TWO_PI;
+      vec2 rayDir = vec2(cos(angle), sin(angle));
+
+      ivec2 cell = selfCell;
+      ivec2 stepDir = ivec2(rayDir.x >= 0.0 ? 1 : -1, rayDir.y >= 0.0 ? 1 : -1);
+      vec2 invDir = vec2(
+          abs(rayDir.x) > 1e-6 ? (1.0 / abs(rayDir.x)) : 1e6,
+          abs(rayDir.y) > 1e-6 ? (1.0 / abs(rayDir.y)) : 1e6);
+      vec2 nextBoundary = vec2(
+          rayDir.x >= 0.0 ? (float(cell.x + 1) - gridPos.x) : (gridPos.x - float(cell.x)),
+          rayDir.y >= 0.0 ? (float(cell.y + 1) - gridPos.y) : (gridPos.y - float(cell.y)));
+      vec2 tMax = nextBoundary * invDir;
+
+      vec3 T = vec3(1.0);
+      vec3 rayRadi = vec3(0.0);
+      float t = 0.0;
+      ivec2 prevCell = cell;
+      bool hitSkyWindow = false;
+
+      for (int stepIdx = 0; stepIdx < 16; ++stepIdx) {
+        float tNext = min(tMax.x, tMax.y);
+        float segLen = max(tNext - t, 0.0);
+        if (!isCellInGrid(cell)) {
+          if (tileGridOrigin.y + float(cell.y) > undergroundLevel && rayDir.y > -0.1) {
+            rayRadi += T * environmentLight * 0.52;
+          }
+          break;
+        }
+
+        vec2 midPos = gridPos + rayDir * (t + segLen * 0.5);
+        vec4 opt = fetchSlopedOpticalAt(midPos);
+        vec4 alb = fetchTileAlbedo(cell);
+        vec4 bg  = fetchSlopedBackgroundAt(midPos);
+        vec4 emit = fetchTileEmission(cell);
+
+        if (stepIdx > 0 && max(emit.r, max(emit.g, emit.b)) > 0.008) {
+          float distFade = 1.0 / (1.0 + t * 0.14);
+          rayRadi += T * emit.rgb * min(segLen, 1.0) * (1.25 * distFade);
+        }
+
+        if (opt.a >= 0.70) {
+          // --- SOLID BLOCK INTERACTION (Colored Multi-Bounce GI + Subsurface Penetration) ---
+          vec3 sigma = shapeSpectralAbsorption(opt.rgb, opt.a, ptSpectralDispersion, ptPenetrationScale);
+
+          if (stepIdx == 0) {
+            float entryFactor = 0.14 + 0.34 * clamp(segLen, 0.0, 1.0);
+            T *= exp(-sigma * (segLen * entryFactor));
+          } else {
+            vec3 hitAlbedo = max(alb.rgb, vec3(0.06));
+            float refl = 0.44 + 0.76 * alb.a;
+            // ptDirect already contains Direct + Infinite Multi-Bounce GI!
+            vec3 faceRad = max(sampleDirectCache(cell), sampleDirectCache(prevCell) * 0.90);
+            float distAtten = 1.0 / (1.0 + t * 0.08);
+            rayRadi += T * hitAlbedo * refl * faceRad * distAtten;
+
+            // Continue penetrating with Beer-Lambert spectral attenuation for subsurface light bleed
+            T *= exp(-sigma * segLen);
+          }
+        } else if (opt.a > 0.01) {
+          // --- TRANSLUCENT / SEMI-TRANSPARENT BLOCK OR LIQUID (glass, slime, jelly, ice, water) ---
+          vec3 sigma = shapeSpectralAbsorption(opt.rgb, opt.a, ptSpectralDispersion, ptPenetrationScale);
+          float entryScale = (stepIdx == 0) ? 0.40 : 1.0;
+          vec3 stepT = exp(-sigma * (segLen * entryScale));
+
+          vec3 mediumTint = max(alb.rgb, vec3(0.18));
+          vec3 mediumRad = sampleDirectCache(cell);
+          vec3 absorbedFraction = max(vec3(1.0) - stepT, vec3(0.0));
+          float scatterFactor = (opt.a > 0.25) ? (0.50 + 0.55 * alb.a) : (0.35 + 0.45 * alb.a);
+          float distAtten = 1.0 / (1.0 + t * 0.075);
+
+          rayRadi += T * mediumTint * mediumRad * absorbedFraction * (scatterFactor * distAtten * ptTranslucencyGlow);
+          T *= stepT;
+        } else {
+          // --- OPEN AIR: Omnidirectional Window & Sky Diffusion + Background Wall Bounce! ---
+          if (stepIdx > 0) {
+            float cellWorldY = tileGridOrigin.y + float(cell.y);
+            if (bg.a < 0.92 && cellWorldY > undergroundLevel && !hitSkyWindow) {
+              // Window or open sky tile radiates soft diffused daylight in ALL directions (sideways, up, down!)
+              hitSkyWindow = true;
+              bool isGlassWin = bg.a > 0.08;
+              vec3 winTint = isGlassWin
+                  ? mix(vec3(1.0), max(bg.rgb, vec3(0.22)), 0.65) * 0.78
+                  : vec3(1.0);
+              float skyDistAtten = exp(-t * 0.075) / (1.0 + t * 0.08);
+              float diffBoost = 0.55 + 0.45 * clamp(ptWindowDiffusion, 0.0, 2.0);
+              rayRadi += T * environmentLight * winTint * (skyDistAtten * diffBoost);
+            } else if (bg.a >= 0.5) {
+              vec3 bgRad = sampleDirectCache(cell);
+              float bgDistAtten = 1.0 / (1.0 + t * 0.16);
+              rayRadi += T * bg.rgb * bgRad * (0.055 * segLen * bgDistAtten);
+            }
+          }
+          T *= exp(-vec3(0.020, 0.022, 0.024) * segLen);
+        }
+
+        if (max(T.r, max(T.g, T.b)) < 0.014)
+          break;
+
+        prevCell = cell;
+        t = tNext;
+        if (t > 16.0)
+          break;
+
+        if (tMax.x < tMax.y) {
+          tMax.x += invDir.x;
+          cell.x += stepDir.x;
+        } else {
+          tMax.y += invDir.y;
+          cell.y += stepDir.y;
+        }
+      }
+
+      indirectLight += min(rayRadi, vec3(4.5));
+    }
+
+    indirectLight = (indirectLight / float(numRays)) * (0.90 * ptBounceIntensity);
+  }
+
+  // =========================================================================
+  // 4) LOCAL SELF-EMISSION & TRANSLUCENT INTERNAL GLOW
+  // =========================================================================
+  vec3 localEmission = selfEmit.rgb * 1.15;
+  if (inTranslucent && ptTranslucencyGlow > 0.01) {
+    vec3 internalScatter = max(selfAlb.rgb, vec3(0.22)) * (directLight + skyLight + indirectLight) * (0.18 * selfAlb.a * ptTranslucencyGlow);
+    indirectLight += internalScatter;
+  }
+
+  vec3 totalLight = directLight + skyLight + indirectLight + localEmission;
+  float opticalSignature = selfOpt.a * 4.0 + selfBg.a * 0.5 + fract(dot(selfAlb.rgb, vec3(0.37, 0.51, 0.19))) * 0.25;
+
+  outColor = vec4(clamp(totalLight, vec3(0.0), vec3(12.0)), opticalSignature);
+}
