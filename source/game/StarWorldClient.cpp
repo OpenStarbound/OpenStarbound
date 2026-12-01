@@ -1076,6 +1076,41 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
     }
   }
 
+  // Populate GPU preview tile light highlights (Matter Manipulator mining area, Paint Tool, block placement)
+  {
+    auto& sd = renderData.shaderData;
+    sd.hasTilePreview = false;
+    if (sd.valid && !m_previewTiles.empty()) {
+      bool anyPreviewLight = false;
+      for (auto const& previewTile : m_previewTiles) {
+        if (previewTile.updateLight) {
+          anyPreviewLight = true;
+          break;
+        }
+      }
+      if (anyPreviewLight) {
+        if (sd.tilePreview.size() != sd.tileGridSize)
+          sd.tilePreview.reset(sd.tileGridSize, PixelFormat::RGBA32);
+        uint8_t* pdata = sd.tilePreview.data();
+        std::memset(pdata, 0, (size_t)sd.tileGridSize[0] * sd.tileGridSize[1] * 4);
+        for (auto const& previewTile : m_previewTiles) {
+          if (!previewTile.updateLight)
+            continue;
+          int gx = m_geometry.pdiff(previewTile.position[0], sd.tileGridOrigin[0]);
+          int gy = previewTile.position[1] - sd.tileGridOrigin[1];
+          if (gx >= 0 && gx < (int)sd.tileGridSize[0] && gy >= 0 && gy < (int)sd.tileGridSize[1]) {
+            size_t idx = ((size_t)gy * sd.tileGridSize[0] + (size_t)gx) * 4;
+            pdata[idx + 0] = previewTile.light[0];
+            pdata[idx + 1] = previewTile.light[1];
+            pdata[idx + 2] = previewTile.light[2];
+            pdata[idx + 3] = 255;
+            sd.hasTilePreview = true;
+          }
+        }
+      }
+    }
+  }
+
   renderData.particles = &m_particles->particles();
   LogMap::set("client_render_particle_count", renderData.particles->size());
 

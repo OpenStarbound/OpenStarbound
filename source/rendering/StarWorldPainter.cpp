@@ -115,7 +115,12 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
     m_renderer->setTexture("worldTileBackground", sd.tileBackground);
     m_renderer->setTexture("worldTileEmission", sd.tileEmission);
     m_renderer->setTexture("worldTileShape", sd.tileShape);
+    m_renderer->setGlobalEffectParameter("hasTilePreview", sd.hasTilePreview);
+    if (sd.hasTilePreview)
+      m_renderer->setTexture("worldTilePreview", sd.tilePreview);
     m_renderer->setTexture("worldLights", sd.lightData);
+  } else {
+    m_renderer->setGlobalEffectParameter("hasTilePreview", false);
   }
 
   // Run GPU world-space lighting stage (e.g. path-traced spectral GI) before drawing world geometry

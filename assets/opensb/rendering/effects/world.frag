@@ -17,6 +17,8 @@ uniform float lightMapMultiplier;
 uniform sampler2D ptLightMap;
 uniform vec2 ptLightMapSize;
 uniform sampler2D worldTileShape;
+uniform sampler2D worldTilePreview;
+uniform bool hasTilePreview;
 uniform vec2 tileGridOrigin;
 uniform vec2 tileGridSize;
 uniform vec2 worldSize;
@@ -201,6 +203,21 @@ void main() {
   } else if (lightMapEnabled && finalLightMapMultiplier > 0.0) {
     if (fancyLightingEnabled) {
       vec3 lightRgb = samplePathTracedLight(fragmentScreenUv) * finalLightMapMultiplier;
+      if (hasTilePreview) {
+        vec2 gd = fragmentWorldPosition - tileGridOrigin;
+        if (worldSize.x > 1.0) {
+          float halfW = worldSize.x * 0.5;
+          if (gd.x > halfW) gd.x -= worldSize.x;
+          else if (gd.x < -halfW) gd.x += worldSize.x;
+        }
+        ivec2 maxCell = max(ivec2(0), ivec2(tileGridSize + vec2(0.5)) - ivec2(1));
+        ivec2 cell = clamp(ivec2(floor(gd)), ivec2(0), maxCell);
+        vec4 prev = texelFetch(worldTilePreview, cell, 0);
+        if (prev.a > 0.5) {
+          // Vanilla Matter Manipulator / Paint Tool / placement highlight
+          lightRgb = max(lightRgb * 0.35 + prev.rgb * 1.15, prev.rgb * 1.05);
+        }
+      }
       finalColor.rgb = applyPerPixelNormalShading(texColor, finalColor.rgb, lightRgb, fragmentScreenUv);
     } else {
       finalColor.rgb *= sampleClassicLight(fragmentLightMapCoordinate, 1.0 / max(lightMapSize, vec2(1.0))) * finalLightMapMultiplier;

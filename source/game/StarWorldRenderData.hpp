@@ -27,6 +27,8 @@ struct WorldShaderData {
   Image tileBackground = Image(PixelFormat::RGBA32);
   Image tileEmission = Image(PixelFormat::RGBA_F);
   Image tileShape = Image(PixelFormat::RGBA32);
+  Image tilePreview = Image(PixelFormat::RGBA32);
+  bool hasTilePreview = false;
   Image lightData = Image(PixelFormat::RGBA_F);
   uint32_t lightCount = 0;
 
