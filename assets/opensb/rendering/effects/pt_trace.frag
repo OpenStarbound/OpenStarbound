@@ -37,15 +37,15 @@ void main() {
   bool inTranslucent = (selfOpt.a > 0.01 && selfOpt.a < 0.70);
   vec2 surfNormal = inSolid ? estimateSurfaceNormal(selfCell) : vec2(0.0, 1.0);
 
-  // World-space-anchored spatiotemporal low-discrepancy jitter:
-  // Anchoring spatial phase to worldPos prevents screen-space noise crawling/flickering when moving the camera!
-  vec2 worldSeed = mod(floor(worldPos * 6.0), 512.0);
-  int cyclicFrame = frameIndex & 7;
+  // Gentle 4-frame cyclic low-discrepancy jitter anchored smoothly in world space
+  // (eliminates 60Hz screen-space boiling and camera-pan shimmer!)
+  vec2 worldSeed = mod(floor(worldPos * 2.0), 256.0);
+  int cyclicFrame = frameIndex & 3;
   float ign = interleavedGradientNoise(worldSeed, cyclicFrame);
-  vec2 rand2 = hash22(worldSeed + vec2(float(cyclicFrame) * 17.3, float(cyclicFrame) * 31.7));
+  float halton4 = (cyclicFrame == 0) ? 0.125 : ((cyclicFrame == 1) ? 0.625 : ((cyclicFrame == 2) ? 0.375 : 0.875));
 
   // =========================================================================
-  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Soft Shadows + Spectral Beer-Lambert)
+  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Deterministic Soft Penumbra + Spectral Beer-Lambert)
   // =========================================================================
   vec3 directLight = vec3(0.0);
   vec3 particleLight = vec3(0.0);
@@ -63,13 +63,18 @@ void main() {
     if (atten * l.intensity < 0.0035)
       continue;
 
-    // Soft-shadow emitter disk jitter
-    float lAngle = fract(ign + float(i) * 0.6180339887) * TWO_PI;
-    float lRad = sqrt(fract(rand2.x + float(i) * 0.381966)) * l.emitterRadius * ptSoftShadowScale;
-    vec2 jitteredTarget = l.gridPos + vec2(cos(lAngle), sin(lAngle)) * min(lRad, dist * 0.45);
-
-    vec3 trans = traceSpectralTransmittance(
-        gridPos, jitteredTarget, ptSpectralDispersion, ptPenetrationScale, 36);
+    vec3 trans;
+    if (l.flags < 2.5 && ptSoftShadowScale > 0.05 && dist > 0.45) {
+      // Deterministic 2-tap symmetric penumbra pair across the emitter disk -> silky soft shadows with ZERO flicker!
+      vec2 lightDir = toLight / max(dist, 1e-4);
+      vec2 perpDir = vec2(-lightDir.y, lightDir.x);
+      float penRad = min(l.emitterRadius * 0.55 * ptSoftShadowScale, dist * 0.35);
+      vec3 tA = traceSpectralTransmittance(gridPos, l.gridPos + perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
+      vec3 tB = traceSpectralTransmittance(gridPos, l.gridPos - perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
+      trans = 0.5 * (tA + tB);
+    } else {
+      trans = traceSpectralTransmittance(gridPos, l.gridPos, ptSpectralDispersion, ptPenetrationScale, 32);
+    }
 
     float ndl = 1.0;
     if (inSolid && dist > 0.05) {
@@ -88,33 +93,39 @@ void main() {
   directLight += particleLight;
 
   // =========================================================================
-  // 2) DIFFUSED ANGLED SUNLIGHT / MOONLIGHT (Wide Diffusion Cone, Never Rigid Bars)
+  // 2) DIFFUSED ANGLED SUNLIGHT / MOONLIGHT (Deterministic 3-Ray Soft Fan -> Zero Edge Flicker!)
   // =========================================================================
-  // Widen the sunbeam angular spread naturally so window shafts fan out softly at an angle
-  float baseSpread = (0.34 + 0.32 * clamp(ptWindowDiffusion, 0.0, 2.0)) * max(0.35, ptSoftShadowScale);
-  float sunJitterAngle = (ign - 0.5) * baseSpread;
-  float cs = cos(sunJitterAngle);
-  float sn = sin(sunJitterAngle);
-  vec2 jitteredSunDir = vec2(sunDirection.x * cs - sunDirection.y * sn,
-                             sunDirection.x * sn + sunDirection.y * cs);
-  vec3 skyLight = evaluateSkyContribution(
-      gridPos, jitteredSunDir, ptSpectralDispersion, ptPenetrationScale, 24);
+  // 3 symmetric angled rays create smooth diagonal window & cave diffusion without 0/1 Monte Carlo flicker
+  float halfSpread = (0.18 + 0.16 * clamp(ptWindowDiffusion, 0.0, 2.0)) * max(0.35, ptSoftShadowScale);
+  float tinyJitter = (halton4 - 0.5) * (halfSpread * 0.18);
+  vec3 skyLight = vec3(0.0);
+  const float fanOff[3] = float[3](-1.0, 0.0, 1.0);
+  const float fanW[3]   = float[3](0.275, 0.45, 0.275);
+  for (int s = 0; s < 3; ++s) {
+    float a = fanOff[s] * halfSpread + tinyJitter;
+    float cs = cos(a);
+    float sn = sin(a);
+    vec2 sDir = vec2(sunDirection.x * cs - sunDirection.y * sn,
+                     sunDirection.x * sn + sunDirection.y * cs);
+    skyLight += evaluateSkyContribution(gridPos, sDir, ptSpectralDispersion, ptPenetrationScale, 20) * fanW[s];
+  }
 
   // =========================================================================
   // 3) MULTI-BOUNCE PATH-TRACED GI + OMNIDIRECTIONAL WINDOW DIFFUSION + TRANSLUCENCY
-  //    (Uses infinite-bounce ptDirect cache -> zero nested 2nd-bounce loop -> 5x faster!)
+  //    (Tightly stratified rays with tiny intra-stratum offset -> flicker-free multi-bounce!)
   // =========================================================================
   vec3 indirectLight = vec3(0.0);
   int numRays = clamp(int(ptRayCount + 0.5), 4, 24);
-  float baseAngle = ign * TWO_PI + float(frameIndex & 63) * GOLDEN_ANGLE;
+  // Keep rays evenly locked around 360° with only a tiny sub-stratum phase shift per frame
+  float stratumStep = TWO_PI / float(numRays);
+  float baseAngle = (ign * 0.35 + halton4 * 0.65) * stratumStep;
 
   if (ptBounceIntensity > 0.01) {
     for (int r = 0; r < 24; ++r) {
       if (r >= numRays)
         break;
 
-      float stratum = (float(r) + fract(rand2.y + float(r) * 0.317)) / float(numRays);
-      float angle = baseAngle + stratum * TWO_PI;
+      float angle = baseAngle + float(r) * stratumStep;
       vec2 rayDir = vec2(cos(angle), sin(angle));
 
       ivec2 cell = selfCell;
