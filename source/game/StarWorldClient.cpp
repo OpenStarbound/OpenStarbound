@@ -1028,9 +1028,10 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       gpuLights.resize(MaxActiveGpuLights);
     }
 
-    // Build 8x8-tile coarse light cluster grid (top 16 lights per cluster + Beer-Lambert occlusion ranking + neighbor-eviction border fade!)
+    // Build 4x4-tile light cluster grid (top 16 lights per cluster + Beer-Lambert occlusion ranking + open-air border fade!)
+    // 4x4 clusters prevent multi-floor straddling across 2-tile floors/walls while staying super fast on GPU & CPU.
     if (simplifiedLighting) {
-      constexpr unsigned ClusterTiles = 8;
+      constexpr unsigned ClusterTiles = 4;
       constexpr int ClusterLights = 16;
       unsigned clusterW = max<unsigned>(1, (gridW + ClusterTiles - 1) / ClusterTiles);
       unsigned clusterH = max<unsigned>(1, (gridH + ClusterTiles - 1) / ClusterTiles);
@@ -1077,11 +1078,9 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       for (unsigned cy = 0; cy < clusterH; ++cy) {
         float boxMinY = (float)(cy * ClusterTiles);
         float boxMaxY = boxMinY + (float)ClusterTiles;
-        float boxMidY = boxMinY + (float)ClusterTiles * 0.5f;
         for (unsigned cx = 0; cx < clusterW; ++cx) {
           float boxMinX = (float)(cx * ClusterTiles);
           float boxMaxX = boxMinX + (float)ClusterTiles;
-          float boxMidX = boxMinX + (float)ClusterTiles * 0.5f;
 
           int topIdx[ClusterLights];
           float topScore[ClusterLights];
@@ -1093,7 +1092,7 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
 
           for (size_t i = 0; i < gpuLights.size(); ++i) {
             auto const& l = gpuLights[i];
-            // Distance between cluster 8x8 AABB and light's extended area AABB
+            // Distance between cluster 4x4 AABB and light's extended area AABB
             float lMinX = l.gridPos[0] - l.areaHalf[0];
             float lMaxX = l.gridPos[0] + l.areaHalf[0];
             float lMinY = l.gridPos[1] - l.areaHalf[1];
@@ -1105,7 +1104,17 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
             if (distSq >= l.radius * l.radius)
               continue;
 
-            // Probe Beer-Lambert transmittance from the cluster's light-facing edge & center
+            // Compute unoccluded score first so lights that can't beat topScore[15] skip Beer-Lambert probing!
+            float dist = sqrtf(distSq);
+            float normR = max(0.0f, 1.0f - dist / max(l.radius, 0.001f));
+            float falloff = powf(normR, 1.35f) / (1.0f + distSq * 0.003f);
+            float beamBoost = (l.pointBeam > 0.25f) ? 2.5f : 1.0f;
+            float particleScale = (l.flags > 2.5f) ? 0.65f : 1.0f;
+            float baseScore = l.intensity * beamBoost * particleScale * falloff;
+            if (topCount == ClusterLights && baseScore <= topScore[ClusterLights - 1])
+              continue;
+
+            // Probe Beer-Lambert transmittance across the 4-tile light-facing edge
             Vec2F nearPt(
                 clamp(l.gridPos[0], boxMinX + 0.5f, boxMaxX - 0.5f),
                 clamp(l.gridPos[1], boxMinY + 0.5f, boxMaxY - 0.5f));
@@ -1117,29 +1126,17 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
               if (dx >= dy) {
                 transW = max(transW, probeClusterTransmittance(Vec2F(nearPt[0], boxMinY + 0.5f), targetPt));
                 if (transW < 0.92f)
-                  transW = max(transW, probeClusterTransmittance(Vec2F(nearPt[0], boxMidY), targetPt));
-                if (transW < 0.92f)
                   transW = max(transW, probeClusterTransmittance(Vec2F(nearPt[0], boxMaxY - 0.5f), targetPt));
               } else {
                 transW = max(transW, probeClusterTransmittance(Vec2F(boxMinX + 0.5f, nearPt[1]), targetPt));
                 if (transW < 0.92f)
-                  transW = max(transW, probeClusterTransmittance(Vec2F(boxMidX, nearPt[1]), targetPt));
-                if (transW < 0.92f)
                   transW = max(transW, probeClusterTransmittance(Vec2F(boxMaxX - 0.5f, nearPt[1]), targetPt));
               }
-              if (transW < 0.92f)
-                transW = max(transW, probeClusterTransmittance(Vec2F(boxMidX, boxMidY), targetPt));
             }
             if (transW < 0.0015f)
               continue;
 
-            // Match the exact GPU attenuation curve (computeLightAttenuation) so distant unoccluded lights rank faithfully!
-            float dist = sqrtf(distSq);
-            float normR = max(0.0f, 1.0f - dist / max(l.radius, 0.001f));
-            float falloff = powf(normR, 1.35f) / (1.0f + distSq * 0.003f);
-            float beamBoost = (l.pointBeam > 0.25f) ? 2.5f : 1.0f;
-            float particleScale = (l.flags > 2.5f) ? 0.65f : 1.0f;
-            float score = l.intensity * beamBoost * particleScale * falloff * transW;
+            float score = baseScore * transW;
 
             if (topCount < ClusterLights || score > topScore[ClusterLights - 1]) {
               int pos = (topCount < ClusterLights) ? topCount++ : (ClusterLights - 1);
@@ -1165,12 +1162,57 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         }
       }
 
+      // Check whether a shared seam between cluster (cx, cy) and (ncx, ncy) actually has open air on both sides.
+      // Solid floors/walls already block light naturally — fading across them would wrongly darken a lit room's floor/ceiling!
+      auto isSolidTile = [&](int tx, int ty) -> bool {
+        if (tx < 0 || tx >= (int)gridW || ty < 0 || ty >= (int)gridH)
+          return true;
+        return opticalData[((size_t)ty * gridW + (size_t)tx) * 4 + 3] >= 0.70f;
+      };
+
+      auto seamHasOpenAir = [&](int cx, int cy, int ncx, int ncy) -> bool {
+        if (ncx != cx && ncy == cy) {
+          int ax = (ncx > cx) ? (cx * (int)ClusterTiles + (int)ClusterTiles - 1) : (cx * (int)ClusterTiles);
+          int bx = (ncx > cx) ? (ax + 1) : (ax - 1);
+          int y0 = cy * (int)ClusterTiles;
+          for (int k = 0; k < (int)ClusterTiles; ++k) {
+            if (!isSolidTile(ax, y0 + k) && !isSolidTile(bx, y0 + k))
+              return true;
+          }
+          return false;
+        }
+        if (ncy != cy && ncx == cx) {
+          int ay = (ncy > cy) ? (cy * (int)ClusterTiles + (int)ClusterTiles - 1) : (cy * (int)ClusterTiles);
+          int by = (ncy > cy) ? (ay + 1) : (ay - 1);
+          int x0 = cx * (int)ClusterTiles;
+          for (int k = 0; k < (int)ClusterTiles; ++k) {
+            if (!isSolidTile(x0 + k, ay) && !isSolidTile(x0 + k, by))
+              return true;
+          }
+          return false;
+        }
+        // Diagonal corner check
+        int ax = (ncx > cx) ? (cx * (int)ClusterTiles + (int)ClusterTiles - 1) : (cx * (int)ClusterTiles);
+        int ay = (ncy > cy) ? (cy * (int)ClusterTiles + (int)ClusterTiles - 1) : (cy * (int)ClusterTiles);
+        int bx = (ncx > cx) ? (ax + 1) : (ax - 1);
+        int by = (ncy > cy) ? (ay + 1) : (ay - 1);
+        return !isSolidTile(ax, ay) && !isSolidTile(bx, by);
+      };
+
       // Encode each cluster slot with an 8-bit neighbor-eviction mask (bits 8..15): ONLY set a miss bit when
-      // the light actually overlaps the neighboring cluster AND was crowded out of it (never shorten natural radius!).
-      auto lightEvictedFromNeighbor = [&](int ncx, int ncy, int targetIdx) -> bool {
+      // the light actually overlaps an adjacent cluster across open air AND was crowded out of a full neighbor.
+      auto lightEvictedFromNeighbor = [&](int cx, int cy, int ncx, int ncy, int targetIdx) -> bool {
         if (ncx < 0 || ncx >= (int)clusterW || ncy < 0 || ncy >= (int)clusterH)
           return false;
         auto const& l = gpuLights[targetIdx];
+        // Never fade a light inside its own home cluster
+        float cMinX = (float)(cx * ClusterTiles);
+        float cMaxX = cMinX + (float)ClusterTiles;
+        float cMinY = (float)(cy * ClusterTiles);
+        float cMaxY = cMinY + (float)ClusterTiles;
+        if (l.gridPos[0] >= cMinX && l.gridPos[0] < cMaxX && l.gridPos[1] >= cMinY && l.gridPos[1] < cMaxY)
+          return false;
+
         float nMinX = (float)(ncx * ClusterTiles);
         float nMaxX = nMinX + (float)ClusterTiles;
         float nMinY = (float)(ncy * ClusterTiles);
@@ -1182,15 +1224,13 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
           return false;
 
         size_t nBase = ((size_t)ncy * clusterW + (size_t)ncx) * ClusterLights;
-        // Only fade if the neighbor cluster is actually FULL (16 lights crowded it out); if it wasn't full,
-        // the light was Beer-Lambert occluded to < 0.0015 across that whole neighbor cluster anyway.
         if (clusterRaw[nBase + ClusterLights - 1] < 0)
           return false;
         for (int k = 0; k < ClusterLights; ++k) {
           if (clusterRaw[nBase + k] == targetIdx)
             return false;
         }
-        return true;
+        return seamHasOpenAir(cx, cy, ncx, ncy);
       };
 
       for (unsigned cy = 0; cy < clusterH; ++cy) {
@@ -1204,14 +1244,14 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
               continue;
             }
             int miss = 0;
-            if (lightEvictedFromNeighbor((int)cx - 1, (int)cy,     idx)) miss |= (1 << 0);
-            if (lightEvictedFromNeighbor((int)cx + 1, (int)cy,     idx)) miss |= (1 << 1);
-            if (lightEvictedFromNeighbor((int)cx,     (int)cy - 1, idx)) miss |= (1 << 2);
-            if (lightEvictedFromNeighbor((int)cx,     (int)cy + 1, idx)) miss |= (1 << 3);
-            if (lightEvictedFromNeighbor((int)cx - 1, (int)cy - 1, idx)) miss |= (1 << 4);
-            if (lightEvictedFromNeighbor((int)cx + 1, (int)cy - 1, idx)) miss |= (1 << 5);
-            if (lightEvictedFromNeighbor((int)cx - 1, (int)cy + 1, idx)) miss |= (1 << 6);
-            if (lightEvictedFromNeighbor((int)cx + 1, (int)cy + 1, idx)) miss |= (1 << 7);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx - 1, (int)cy,     idx)) miss |= (1 << 0);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx + 1, (int)cy,     idx)) miss |= (1 << 1);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx,     (int)cy - 1, idx)) miss |= (1 << 2);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx,     (int)cy + 1, idx)) miss |= (1 << 3);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx - 1, (int)cy - 1, idx)) miss |= (1 << 4);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx + 1, (int)cy - 1, idx)) miss |= (1 << 5);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx - 1, (int)cy + 1, idx)) miss |= (1 << 6);
+            if (lightEvictedFromNeighbor((int)cx, (int)cy, (int)cx + 1, (int)cy + 1, idx)) miss |= (1 << 7);
             lgData[outBase + k] = (float)(idx | (miss << 8));
           }
         }

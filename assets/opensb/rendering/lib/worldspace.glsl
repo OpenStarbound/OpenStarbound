@@ -133,16 +133,24 @@ float evalSlopeMaskCoverage(vec2 localUv, int mask) {
   float d = 1.0;
 
   // Full 45-degree diagonal cuts (slopeUL, slopeUR, slopeLL, slopeLR)
-  if ((mask & 1) != 0)   d = min(d, fx - fy);              // UL cut -> keep LR triangle
-  if ((mask & 2) != 0)   d = min(d, 1.0 - fx - fy);        // UR cut -> keep LL triangle
-  if ((mask & 4) != 0)   d = min(d, fx + fy - 1.0);        // LL cut -> keep UR triangle
-  if ((mask & 8) != 0)   d = min(d, fy - fx);              // LR cut -> keep UL triangle
+  if ((mask & 1) != 0)
+    d = min(d, fx - fy);// UL cut -> keep LR triangle
+  if ((mask & 2) != 0)
+    d = min(d, 1.0 - fx - fy);// UR cut -> keep LL triangle
+  if ((mask & 4) != 0)
+    d = min(d, fx + fy - 1.0);// LL cut -> keep UR triangle
+  if ((mask & 8) != 0)
+    d = min(d, fy - fx);// LR cut -> keep UL triangle
 
   // Outer chamfered window/block corners (outerCornerUL/UR/LL/LR)
-  if ((mask & 16) != 0)  d = min(d, fx - fy + 0.44);       // UL bevel
-  if ((mask & 32) != 0)  d = min(d, 1.44 - fx - fy);       // UR bevel
-  if ((mask & 64) != 0)  d = min(d, fx + fy - 0.56);       // LL bevel
-  if ((mask & 128) != 0) d = min(d, fy - fx + 0.44);       // LR bevel
+  if ((mask & 16) != 0)
+    d = min(d, fx - fy + 0.44);// UL bevel
+  if ((mask & 32) != 0)
+    d = min(d, 1.44 - fx - fy);// UR bevel
+  if ((mask & 64) != 0)
+    d = min(d, fx + fy - 0.56);// LL bevel
+  if ((mask & 128) != 0)
+    d = min(d, fy - fx + 0.44);// LR bevel
 
   return smoothstep(-0.045, 0.045, d);
 }
@@ -186,15 +194,15 @@ vec4 fetchSlopedOpticalAt(vec2 gridPos) {
 vec4 sampleSmoothBackground(vec2 gridPos) {
   const float r = 0.44;
   const float rd = 0.31;
-  vec4 b  = fetchSlopedBackgroundAt(gridPos) * 0.24;
-  b += fetchSlopedBackgroundAt(gridPos + vec2(-r,  0.0)) * 0.11;
-  b += fetchSlopedBackgroundAt(gridPos + vec2( r,  0.0)) * 0.11;
-  b += fetchSlopedBackgroundAt(gridPos + vec2( 0.0, -r)) * 0.11;
-  b += fetchSlopedBackgroundAt(gridPos + vec2( 0.0,  r)) * 0.11;
+  vec4 b = fetchSlopedBackgroundAt(gridPos) * 0.24;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(-r, 0.0)) * 0.11;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(r, 0.0)) * 0.11;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(0.0, -r)) * 0.11;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(0.0, r)) * 0.11;
   b += fetchSlopedBackgroundAt(gridPos + vec2(-rd, -rd)) * 0.08;
-  b += fetchSlopedBackgroundAt(gridPos + vec2( rd, -rd)) * 0.08;
-  b += fetchSlopedBackgroundAt(gridPos + vec2(-rd,  rd)) * 0.08;
-  b += fetchSlopedBackgroundAt(gridPos + vec2( rd,  rd)) * 0.08;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(rd, -rd)) * 0.08;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(-rd, rd)) * 0.08;
+  b += fetchSlopedBackgroundAt(gridPos + vec2(rd, rd)) * 0.08;
   return b;
 }
 
@@ -203,14 +211,14 @@ vec4 sampleSmoothBackground(vec2 gridPos) {
 struct WorldLight {
   vec2 gridPos;
   float radius;
-  float flags;         // 0=Spread, 1=Point, 2=PointAsSpread, 3=Particle
+  float flags;// 0=Spread, 1=Point, 2=PointAsSpread, 3=Particle
   vec3 color;
   float intensity;
   vec2 beamDir;
   float pointBeam;
   float beamAmbience;
   float emitterRadius;
-  vec2 areaHalf;       // Half-extents of coalesced same-color area light (0 for single lights)
+  vec2 areaHalf;// Half-extents of coalesced same-color area light (0 for single lights)
 };
 
 WorldLight fetchWorldLight(int idx) {
@@ -256,38 +264,38 @@ void decodeClusterSlot(float rawVal, vec2 local, out int idx, out float fade) {
   int miss = (slotBits >> 8) & 255;
   float f = 1.0;
   if (miss != 0) {
-    if ((miss & 1) != 0) f *= smoothstep(0.0, 0.55, local.x);
-    if ((miss & 2) != 0) f *= smoothstep(1.0, 0.45, local.x);
-    if ((miss & 4) != 0) f *= smoothstep(0.0, 0.55, local.y);
-    if ((miss & 8) != 0) f *= smoothstep(1.0, 0.45, local.y);
-    if ((miss & 16)  != 0 && (miss & 5)  == 0) f *= 1.0 - smoothstep(0.45, 0.0, local.x) * smoothstep(0.45, 0.0, local.y);
-    if ((miss & 32)  != 0 && (miss & 6)  == 0) f *= 1.0 - smoothstep(0.55, 1.0, local.x) * smoothstep(0.45, 0.0, local.y);
-    if ((miss & 64)  != 0 && (miss & 9)  == 0) f *= 1.0 - smoothstep(0.45, 0.0, local.x) * smoothstep(0.55, 1.0, local.y);
-    if ((miss & 128) != 0 && (miss & 10) == 0) f *= 1.0 - smoothstep(0.55, 1.0, local.x) * smoothstep(0.55, 1.0, local.y);
+    if ((miss & 1) != 0) f *= smoothstep(0.0, 0.35, local.x);
+    if ((miss & 2) != 0) f *= smoothstep(1.0, 0.65, local.x);
+    if ((miss & 4) != 0) f *= smoothstep(0.0, 0.35, local.y);
+    if ((miss & 8) != 0) f *= smoothstep(1.0, 0.65, local.y);
+    if ((miss & 16)  != 0 && (miss & 5)  == 0) f *= 1.0 - smoothstep(0.35, 0.0, local.x) * smoothstep(0.35, 0.0, local.y);
+    if ((miss & 32)  != 0 && (miss & 6)  == 0) f *= 1.0 - smoothstep(0.65, 1.0, local.x) * smoothstep(0.35, 0.0, local.y);
+    if ((miss & 64)  != 0 && (miss & 9)  == 0) f *= 1.0 - smoothstep(0.35, 0.0, local.x) * smoothstep(0.65, 1.0, local.y);
+    if ((miss & 128) != 0 && (miss & 10) == 0) f *= 1.0 - smoothstep(0.65, 1.0, local.x) * smoothstep(0.65, 1.0, local.y);
   }
   fade = f;
 }
 
-// Fetch the top 16 light indices & seamless border-fade weights for the 8x8 tile cluster containing gridPos
+// Fetch the top 16 light indices & seamless border-fade weights for the 4x4 tile cluster containing gridPos
 void fetchClusterLights(vec2 gridPos, out int indices[16], out float fades[16]) {
   ivec2 gSize = max(ivec2(1), ivec2(lightGridSize + vec2(0.5)));
-  vec2 scaled = gridPos * 0.125;
+  vec2 scaled = gridPos * 0.25;
   ivec2 c = clamp(ivec2(floor(scaled)), ivec2(0), gSize - ivec2(1));
   vec2 local = clamp(scaled - vec2(c), vec2(0.0), vec2(1.0));
-  vec4 t0 = texelFetch(worldLightGrid, ivec2(c.x * 4,     c.y), 0);
+  vec4 t0 = texelFetch(worldLightGrid, ivec2(c.x * 4, c.y), 0);
   vec4 t1 = texelFetch(worldLightGrid, ivec2(c.x * 4 + 1, c.y), 0);
   vec4 t2 = texelFetch(worldLightGrid, ivec2(c.x * 4 + 2, c.y), 0);
   vec4 t3 = texelFetch(worldLightGrid, ivec2(c.x * 4 + 3, c.y), 0);
-  decodeClusterSlot(t0.x, local, indices[0],  fades[0]);
-  decodeClusterSlot(t0.y, local, indices[1],  fades[1]);
-  decodeClusterSlot(t0.z, local, indices[2],  fades[2]);
-  decodeClusterSlot(t0.w, local, indices[3],  fades[3]);
-  decodeClusterSlot(t1.x, local, indices[4],  fades[4]);
-  decodeClusterSlot(t1.y, local, indices[5],  fades[5]);
-  decodeClusterSlot(t1.z, local, indices[6],  fades[6]);
-  decodeClusterSlot(t1.w, local, indices[7],  fades[7]);
-  decodeClusterSlot(t2.x, local, indices[8],  fades[8]);
-  decodeClusterSlot(t2.y, local, indices[9],  fades[9]);
+  decodeClusterSlot(t0.x, local, indices[0], fades[0]);
+  decodeClusterSlot(t0.y, local, indices[1], fades[1]);
+  decodeClusterSlot(t0.z, local, indices[2], fades[2]);
+  decodeClusterSlot(t0.w, local, indices[3], fades[3]);
+  decodeClusterSlot(t1.x, local, indices[4], fades[4]);
+  decodeClusterSlot(t1.y, local, indices[5], fades[5]);
+  decodeClusterSlot(t1.z, local, indices[6], fades[6]);
+  decodeClusterSlot(t1.w, local, indices[7], fades[7]);
+  decodeClusterSlot(t2.x, local, indices[8], fades[8]);
+  decodeClusterSlot(t2.y, local, indices[9], fades[9]);
   decodeClusterSlot(t2.z, local, indices[10], fades[10]);
   decodeClusterSlot(t2.w, local, indices[11], fades[11]);
   decodeClusterSlot(t3.x, local, indices[12], fades[12]);
@@ -349,10 +357,10 @@ vec3 shapeSpectralAbsorption(vec3 sigma, float opticalClass, float dispersionAmo
 }
 
 vec2 estimateSurfaceNormal(ivec2 cell) {
-  float oL = fetchTileOptical(cell + ivec2(-1,  0)).a;
-  float oR = fetchTileOptical(cell + ivec2( 1,  0)).a;
-  float oD = fetchTileOptical(cell + ivec2( 0, -1)).a;
-  float oU = fetchTileOptical(cell + ivec2( 0,  1)).a;
+  float oL = fetchTileOptical(cell + ivec2(-1, 0)).a;
+  float oR = fetchTileOptical(cell + ivec2(1, 0)).a;
+  float oD = fetchTileOptical(cell + ivec2(0, -1)).a;
+  float oU = fetchTileOptical(cell + ivec2(0, 1)).a;
   vec2 grad = vec2(oL - oR, oD - oU);
   float len = length(grad);
   return len > 0.01 ? (grad / len) : vec2(0.0, 1.0);
@@ -361,11 +369,11 @@ vec2 estimateSurfaceNormal(ivec2 cell) {
 // --- Exact 2D Amanatides & Woo DDA Spectral Raymarcher (with Sloped Triangle Clipping!) ---
 
 vec3 traceSpectralTransmittance(
-    vec2 startGridPos,
-    vec2 endGridPos,
-    float dispersionAmount,
-    float penetrationScale,
-    int maxSteps) {
+  vec2 startGridPos,
+  vec2 endGridPos,
+  float dispersionAmount,
+  float penetrationScale,
+  int maxSteps) {
   vec2 delta = endGridPos - startGridPos;
   float totalDist = length(delta);
   if (totalDist < 0.001)
@@ -377,12 +385,12 @@ vec3 traceSpectralTransmittance(
 
   ivec2 stepDir = ivec2(dir.x >= 0.0 ? 1 : -1, dir.y >= 0.0 ? 1 : -1);
   vec2 invDir = vec2(
-      abs(dir.x) > 1e-6 ? (1.0 / abs(dir.x)) : 1e6,
-      abs(dir.y) > 1e-6 ? (1.0 / abs(dir.y)) : 1e6);
+    abs(dir.x) > 1e-6 ? (1.0 / abs(dir.x)) : 1e6,
+    abs(dir.y) > 1e-6 ? (1.0 / abs(dir.y)) : 1e6);
 
   vec2 nextBoundary = vec2(
-      dir.x >= 0.0 ? (float(cell.x + 1) - startGridPos.x) : (startGridPos.x - float(cell.x)),
-      dir.y >= 0.0 ? (float(cell.y + 1) - startGridPos.y) : (startGridPos.y - float(cell.y)));
+    dir.x >= 0.0 ? (float(cell.x + 1) - startGridPos.x) : (startGridPos.x - float(cell.x)),
+    dir.y >= 0.0 ? (float(cell.y + 1) - startGridPos.y) : (startGridPos.y - float(cell.y)));
   vec2 tMax = nextBoundary * invDir;
 
   vec3 opticalDepth = vec3(0.0);
@@ -465,11 +473,11 @@ float computeLightAttenuation(WorldLight l, vec2 toLight, float dist, float dist
 
 // Smooth local sky + angled diffused sunbeam (with sloped triangular window geometry!)
 vec3 evaluateSkyContribution(
-    vec2 gridPos,
-    vec2 rayDir,
-    float dispersionAmount,
-    float penetrationScale,
-    int maxSkySteps) {
+  vec2 gridPos,
+  vec2 rayDir,
+  float dispersionAmount,
+  float penetrationScale,
+  int maxSkySteps) {
   float worldY = tileGridOrigin.y + gridPos.y;
   float aboveGround = smoothstep(undergroundLevel - 5.0, undergroundLevel + 2.0, worldY);
   if (aboveGround <= 0.001)
@@ -502,11 +510,11 @@ vec3 evaluateSkyContribution(
   ivec2 cell = startCell;
   ivec2 stepDir = ivec2(dir.x >= 0.0 ? 1 : -1, dir.y >= 0.0 ? 1 : -1);
   vec2 invDir = vec2(
-      abs(dir.x) > 1e-6 ? (1.0 / abs(dir.x)) : 1e6,
-      abs(dir.y) > 1e-6 ? (1.0 / abs(dir.y)) : 1e6);
+    abs(dir.x) > 1e-6 ? (1.0 / abs(dir.x)) : 1e6,
+    abs(dir.y) > 1e-6 ? (1.0 / abs(dir.y)) : 1e6);
   vec2 nextBoundary = vec2(
-      dir.x >= 0.0 ? (float(cell.x + 1) - gridPos.x) : (gridPos.x - float(cell.x)),
-      dir.y >= 0.0 ? (float(cell.y + 1) - gridPos.y) : (gridPos.y - float(cell.y)));
+    dir.x >= 0.0 ? (float(cell.x + 1) - gridPos.x) : (gridPos.x - float(cell.x)),
+    dir.y >= 0.0 ? (float(cell.y + 1) - gridPos.y) : (gridPos.y - float(cell.y)));
   vec2 tMax = nextBoundary * invDir;
 
   vec3 opticalDepth = vec3(0.0);
@@ -532,8 +540,8 @@ vec3 evaluateSkyContribution(
     if (cellWorldY > undergroundLevel && bg.a < 0.92 && opt.a < 0.70) {
       bool isDiffusingWindow = bg.a > 0.08;
       vec3 bgTint = isDiffusingWindow
-          ? mix(vec3(1.0), max(bg.rgb, vec3(0.22)), 0.72) * 0.42
-          : vec3(0.62);
+        ? mix(vec3(1.0), max(bg.rgb, vec3(0.22)), 0.72) * 0.42
+        : vec3(0.62);
       float shaftFalloff = exp(-t * (isDiffusingWindow ? 0.095 : 0.055));
       sunHit = sunColor * bgTint * exp(-opticalDepth) * shaftFalloff;
       break;
@@ -569,4 +577,4 @@ vec3 evaluateSkyContribution(
   return (localSky + sunHit) * aboveGround;
 }
 
-#endif // OSB_WORLDSPACE_GLSL
+#endif// OSB_WORLDSPACE_GLSL

@@ -63,7 +63,7 @@ uniform float moonVisible;          // 1.0 when a Moon orbiter is visible on scr
 uniform vec2 tileGridOrigin;        // World tile coordinate of texel (0,0) in tile buffers
 uniform vec2 tileGridSize;          // Size in tiles of the GPU tile buffers (viewport + 32-tile border)
 uniform vec2 tileGridOriginDelta;   // Integer tile shift of tileGridOrigin since previous frame
-uniform vec2 lightGridSize;         // Cluster grid dimensions (ceil(tileGridSize / 8)) for worldLightGrid
+uniform vec2 lightGridSize;         // Cluster grid dimensions (ceil(tileGridSize / 4)) for worldLightGrid
 uniform int lightCount;             // Active lights uploaded to worldLights (0..128)
 
 uniform bool fancyLightingEnabled;  // True when path-traced lighting is active
@@ -117,7 +117,7 @@ Declared in `/rendering/opengl.config` and updated every frame:
   - `texelFetch(worldLights, ivec2(2, i), 0)`: `(beamDir.x, beamDir.y, pointBeam, beamAmbience)`
   - `texelFetch(worldLights, ivec2(3, i), 0)`: `(emitterRadius, falloffPower, areaHalf.x, areaHalf.y)` (`areaHalf > 0` indicates a coalesced extended area emitter box centered at `gridPos`)
 - **`worldLightGrid`** (`RGBA32F`, `(lightGridSize.x * 4) x lightGridSize.y`):
-  - Coarse 8×8-tile spatial acceleration grid storing up to 16 dominant `worldLights` indices per cluster (`-1.0` sentinel for empty slots); bits `0..7` store the light index and bits `8..15` store an 8-neighbor eviction mask (L, R, D, U, LL, LR, UL, UR) for seamless cluster-border fade-out:
+  - 4×4-tile spatial acceleration grid storing up to 16 dominant `worldLights` indices per cluster (`-1.0` sentinel for empty slots); bits `0..7` store the light index and bits `8..15` store an 8-neighbor open-air eviction mask (L, R, D, U, LL, LR, UL, UR) for seamless cluster-border fade-out:
   - `texelFetch(worldLightGrid, ivec2(cx * 4 + 0..3, cy), 0)`: packed light slots `0..15`
 
 ---
