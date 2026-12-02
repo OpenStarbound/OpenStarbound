@@ -1028,14 +1028,14 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       gpuLights.resize(MaxActiveGpuLights);
     }
 
-    // Build 8x8-tile coarse light cluster grid (top 12 lights per cluster + neighbor-missing border fade mask + emission spillover!)
+    // Build 8x8-tile coarse light cluster grid (top 16 lights per cluster + Beer-Lambert occlusion ranking + neighbor-eviction border fade!)
     if (simplifiedLighting) {
       constexpr unsigned ClusterTiles = 8;
-      constexpr int ClusterLights = 12;
+      constexpr int ClusterLights = 16;
       unsigned clusterW = max<unsigned>(1, (gridW + ClusterTiles - 1) / ClusterTiles);
       unsigned clusterH = max<unsigned>(1, (gridH + ClusterTiles - 1) / ClusterTiles);
       sd.lightGridSize = Vec2U(clusterW, clusterH);
-      Vec2U lgTexSize(clusterW * 3, clusterH);
+      Vec2U lgTexSize(clusterW * 4, clusterH);
       if (sd.lightGrid.size() != lgTexSize)
         sd.lightGrid.reset(lgTexSize, PixelFormat::RGBA_F);
       float* lgData = (float*)sd.lightGrid.data();
@@ -1043,35 +1043,45 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       List<int> clusterRaw((size_t)clusterW * (size_t)clusterH * ClusterLights, -1);
       List<bool> usedInHomeCluster(gpuLights.size(), false);
 
-      // Coarse solid-wall probe so unoccluded lights in the same room outrank bright lights behind solid floors/walls
-      auto coarseOcclusionWeight = [&](Vec2F const& fromPos, Vec2F const& toPos) -> float {
-        int solidHits = 0;
-        int prevX = -99999, prevY = -99999;
-        for (int s = 1; s <= 5; ++s) {
-          float t = (float)s * (1.0f / 6.0f);
-          int px = (int)floor(fromPos[0] + (toPos[0] - fromPos[0]) * t);
-          int py = (int)floor(fromPos[1] + (toPos[1] - fromPos[1]) * t);
-          if (px == prevX && py == prevY)
-            continue;
-          prevX = px;
-          prevY = py;
+      // Conservative Beer-Lambert transmittance probe using worldTileOptical's least-absorbed channel.
+      // Preserves wall/floor subsurface penetration (0-1.5 tiles deep) while letting unoccluded doorway
+      // lights outrank lights deeply behind multi-tile solid floors/walls (and culling 100%-blocked lights).
+      auto probeClusterTransmittance = [&](Vec2F const& fromPos, Vec2F const& toPos) -> float {
+        Vec2F delta = toPos - fromPos;
+        float len = delta.magnitude();
+        if (len < 0.75f)
+          return 1.0f;
+        int steps = min(24, max(2, (int)ceilf(len)));
+        float stepLen = len / (float)steps;
+        float optDepth = 0.0f;
+        for (int s = 0; s < steps; ++s) {
+          float t = ((float)s + 0.5f) / (float)steps;
+          int px = (int)floor(fromPos[0] + delta[0] * t);
+          int py = (int)floor(fromPos[1] + delta[1] * t);
           if (px >= 0 && px < (int)gridW && py >= 0 && py < (int)gridH) {
-            if (opticalData[((size_t)py * gridW + (size_t)px) * 4 + 3] >= 0.70f) {
-              ++solidHits;
-              if (solidHits >= 2)
-                return 0.10f;
+            size_t oidx = ((size_t)py * gridW + (size_t)px) * 4;
+            float optClass = opticalData[oidx + 3];
+            if (optClass > 0.01f) {
+              float minSigma = min(opticalData[oidx + 0], min(opticalData[oidx + 1], opticalData[oidx + 2]));
+              // Conservative factor (0.50) accounts for Wall Penetration slider & red wavelength bias
+              float endScale = (s == 0 || s == steps - 1) ? 0.35f : 1.0f;
+              optDepth += minSigma * 0.50f * stepLen * endScale;
+              if (optDepth > 6.5f)
+                return 0.0f;
             }
           }
         }
-        return (solidHits == 1) ? 0.55f : 1.0f;
+        return expf(-optDepth);
       };
 
       for (unsigned cy = 0; cy < clusterH; ++cy) {
         float boxMinY = (float)(cy * ClusterTiles);
         float boxMaxY = boxMinY + (float)ClusterTiles;
+        float boxMidY = boxMinY + (float)ClusterTiles * 0.5f;
         for (unsigned cx = 0; cx < clusterW; ++cx) {
           float boxMinX = (float)(cx * ClusterTiles);
           float boxMaxX = boxMinX + (float)ClusterTiles;
+          float boxMidX = boxMinX + (float)ClusterTiles * 0.5f;
 
           int topIdx[ClusterLights];
           float topScore[ClusterLights];
@@ -1095,29 +1105,41 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
             if (distSq >= l.radius * l.radius)
               continue;
 
-            // Rank by actual attenuated brightness entering this 8x8 cluster, weighted by coarse wall occlusion
-            // Probe 3 points along the cluster's light-facing edge so doorway/window beams always get full priority.
+            // Probe Beer-Lambert transmittance from the cluster's light-facing edge & center
             Vec2F nearPt(
                 clamp(l.gridPos[0], boxMinX + 0.5f, boxMaxX - 0.5f),
                 clamp(l.gridPos[1], boxMinY + 0.5f, boxMaxY - 0.5f));
-            float occlW = coarseOcclusionWeight(nearPt, l.gridPos);
-            if (occlW < 1.0f) {
+            Vec2F targetPt(
+                clamp(nearPt[0], lMinX, lMaxX),
+                clamp(nearPt[1], lMinY, lMaxY));
+            float transW = probeClusterTransmittance(nearPt, targetPt);
+            if (transW < 0.92f) {
               if (dx >= dy) {
-                occlW = max(occlW, coarseOcclusionWeight(Vec2F(nearPt[0], boxMinY + 1.0f), l.gridPos));
-                if (occlW < 1.0f)
-                  occlW = max(occlW, coarseOcclusionWeight(Vec2F(nearPt[0], boxMaxY - 1.0f), l.gridPos));
+                transW = max(transW, probeClusterTransmittance(Vec2F(nearPt[0], boxMinY + 0.5f), targetPt));
+                if (transW < 0.92f)
+                  transW = max(transW, probeClusterTransmittance(Vec2F(nearPt[0], boxMidY), targetPt));
+                if (transW < 0.92f)
+                  transW = max(transW, probeClusterTransmittance(Vec2F(nearPt[0], boxMaxY - 0.5f), targetPt));
               } else {
-                occlW = max(occlW, coarseOcclusionWeight(Vec2F(boxMinX + 1.0f, nearPt[1]), l.gridPos));
-                if (occlW < 1.0f)
-                  occlW = max(occlW, coarseOcclusionWeight(Vec2F(boxMaxX - 1.0f, nearPt[1]), l.gridPos));
+                transW = max(transW, probeClusterTransmittance(Vec2F(boxMinX + 0.5f, nearPt[1]), targetPt));
+                if (transW < 0.92f)
+                  transW = max(transW, probeClusterTransmittance(Vec2F(boxMidX, nearPt[1]), targetPt));
+                if (transW < 0.92f)
+                  transW = max(transW, probeClusterTransmittance(Vec2F(boxMaxX - 0.5f, nearPt[1]), targetPt));
               }
+              if (transW < 0.92f)
+                transW = max(transW, probeClusterTransmittance(Vec2F(boxMidX, boxMidY), targetPt));
             }
+            if (transW < 0.0015f)
+              continue;
+
+            // Match the exact GPU attenuation curve (computeLightAttenuation) so distant unoccluded lights rank faithfully!
             float dist = sqrtf(distSq);
-            float normR = 1.0f - dist / max(l.radius, 0.001f);
-            float falloff = (normR * normR) / (1.0f + dist * 0.22f);
+            float normR = max(0.0f, 1.0f - dist / max(l.radius, 0.001f));
+            float falloff = powf(normR, 1.35f) / (1.0f + distSq * 0.003f);
             float beamBoost = (l.pointBeam > 0.25f) ? 2.5f : 1.0f;
-            float particleScale = (l.flags > 2.5f) ? 0.72f : 1.0f;
-            float score = l.intensity * beamBoost * particleScale * falloff * occlW;
+            float particleScale = (l.flags > 2.5f) ? 0.65f : 1.0f;
+            float score = l.intensity * beamBoost * particleScale * falloff * transW;
 
             if (topCount < ClusterLights || score > topScore[ClusterLights - 1]) {
               int pos = (topCount < ClusterLights) ? topCount++ : (ClusterLights - 1);
@@ -1157,14 +1179,15 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         float dy = max(0.0f, max(nMinY - (l.gridPos[1] + l.areaHalf[1]), (l.gridPos[1] - l.areaHalf[1]) - nMaxY));
         float effRad = l.radius * 0.94f;
         if (dx * dx + dy * dy >= effRad * effRad)
-          return false; // Natural radius cutoff — light already attenuates smoothly to 0 before/at the edge
+          return false;
 
         size_t nBase = ((size_t)ncy * clusterW + (size_t)ncx) * ClusterLights;
+        // Only fade if the neighbor cluster is actually FULL (16 lights crowded it out); if it wasn't full,
+        // the light was Beer-Lambert occluded to < 0.0015 across that whole neighbor cluster anyway.
+        if (clusterRaw[nBase + ClusterLights - 1] < 0)
+          return false;
         for (int k = 0; k < ClusterLights; ++k) {
-          int v = clusterRaw[nBase + k];
-          if (v < 0)
-            return true;
-          if (v == targetIdx)
+          if (clusterRaw[nBase + k] == targetIdx)
             return false;
         }
         return true;
@@ -1173,7 +1196,7 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       for (unsigned cy = 0; cy < clusterH; ++cy) {
         for (unsigned cx = 0; cx < clusterW; ++cx) {
           size_t rawBase = ((size_t)cy * clusterW + (size_t)cx) * ClusterLights;
-          size_t outBase = ((size_t)cy * (clusterW * 3) + (size_t)(cx * 3)) * 4;
+          size_t outBase = ((size_t)cy * (clusterW * 4) + (size_t)(cx * 4)) * 4;
           for (int k = 0; k < ClusterLights; ++k) {
             int idx = clusterRaw[rawBase + k];
             if (idx < 0) {
@@ -1201,10 +1224,10 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       }
     } else {
       sd.lightGridSize = Vec2U(1, 1);
-      if (sd.lightGrid.size() != Vec2U(3, 1))
-        sd.lightGrid.reset(Vec2U(3, 1), PixelFormat::RGBA_F);
+      if (sd.lightGrid.size() != Vec2U(4, 1))
+        sd.lightGrid.reset(Vec2U(4, 1), PixelFormat::RGBA_F);
       float* lgData = (float*)sd.lightGrid.data();
-      for (int k = 0; k < 12; ++k)
+      for (int k = 0; k < 16; ++k)
         lgData[k] = -1.0f;
     }
 

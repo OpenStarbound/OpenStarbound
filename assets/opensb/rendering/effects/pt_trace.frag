@@ -46,17 +46,17 @@ void main() {
   float halton4 = (cyclicFrame == 0) ? 0.125 : ((cyclicFrame == 1) ? 0.625 : ((cyclicFrame == 2) ? 0.375 : 0.875));
 
   // =========================================================================
-  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Tiled Top-12 Area Lights + Seamless Border Fade)
+  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Tiled Top-16 Area Lights + Seamless Border Fade)
   // =========================================================================
   vec3 directLight = vec3(0.0);
   vec3 particleLight = vec3(0.0);
   int count = min(lightCount, 128);
 
   if (ptSimplifiedLighting != 0 && count > 0) {
-    int clusterIdx[12];
-    float clusterFade[12];
+    int clusterIdx[16];
+    float clusterFade[16];
     fetchClusterLights(gridPos, clusterIdx, clusterFade);
-    for (int slot = 0; slot < 12; ++slot) {
+    for (int slot = 0; slot < 16; ++slot) {
       int idx = clusterIdx[slot];
       if (idx < 0 || idx >= count)
         break;

@@ -36,10 +36,10 @@ void main() {
   int count = min(lightCount, 128);
 
   if (ptSimplifiedLighting != 0 && count > 0) {
-    int clusterIdx[12];
-    float clusterFade[12];
+    int clusterIdx[16];
+    float clusterFade[16];
     fetchClusterLights(gridPos, clusterIdx, clusterFade);
-    for (int slot = 0; slot < 12; ++slot) {
+    for (int slot = 0; slot < 16; ++slot) {
       int idx = clusterIdx[slot];
       if (idx < 0 || idx >= count)
         break;
