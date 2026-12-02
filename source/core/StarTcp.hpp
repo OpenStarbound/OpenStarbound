@@ -25,9 +25,7 @@ public:
   HostAddressWithPort localAddress() const;
   HostAddressWithPort remoteAddress() const;
 
-  // Reads an optional PROXY protocol v1 or v2 TCP header within timeout milliseconds, without
-  // consuming any data after it. Returns the forwarded client address, or nothing if there is no
-  // header or it is a v2 LOCAL/UNSPEC header. Throws NetworkException on an invalid header.
+  // Tries to read a PROXY protocol header from the given socket.
   static Maybe<HostAddress> readProxyRequest(TcpSocketPtr const& socket, unsigned timeout);
 
 private:
