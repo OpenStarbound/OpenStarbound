@@ -9,92 +9,102 @@
 
 namespace Star {
 
-Maybe<HostAddress> TcpSocket::receiveProxyAddress(TcpSocketPtr const& socket, unsigned timeout) {
+size_t TcpSocket::proxyReceive(TcpSocketPtr const& socket, char* data, size_t length, bool peek, int64_t deadline) {
+  int flags = peek ? MSG_PEEK : 0;
+#ifdef STAR_SYSTEM_LINUX
+  flags |= MSG_NOSIGNAL;
+#endif
+  while (true) {
+    auto count = ::recv(socket->m_impl->socketDesc, data, length, flags);
+    if (count >= 0)
+      return (size_t)count;
+    if (!netErrorInterrupt())
+      throw NetworkException(strf("Error reading PROXY header: {}", netErrorString()));
+    if (Time::monotonicMilliseconds() >= deadline)
+      throw NetworkException("Timed out reading PROXY header");
+    Thread::sleep(5);
+  }
+}
+
+void TcpSocket::proxyReadExact(TcpSocketPtr const& socket, char* data, size_t length, int64_t deadline) {
+  while (length) {
+    auto count = proxyReceive(socket, data, length, false, deadline);
+    if (!count)
+      throw NetworkException("Connection closed while reading PROXY header");
+    data += count;
+    length -= count;
+  }
+}
+
+Maybe<HostAddress> TcpSocket::readProxyRequest(TcpSocketPtr const& socket, unsigned timeout) {
   auto deadline = Time::monotonicMilliseconds() + timeout;
   socket->setNonBlocking(true);
-  // Waits until data is available, then returns the number of bytes received, or 0 if the peer closed.
-  auto receive = [&](char* data, size_t length, bool peek) -> size_t {
-    int flags = peek ? MSG_PEEK : 0;
-#ifdef STAR_SYSTEM_LINUX
-    flags |= MSG_NOSIGNAL;
-#endif
-    while (true) {
-      auto count = ::recv(socket->m_impl->socketDesc, data, length, flags);
-      if (count >= 0)
-        return (size_t)count;
-      if (!netErrorInterrupt())
-        throw NetworkException(strf("Error reading PROXY header: {}", netErrorString()));
-      if (Time::monotonicMilliseconds() >= deadline)
-        throw NetworkException("Timed out reading PROXY header");
-      Thread::sleep(5);
-    }
-  };
-  auto readExact = [&](char* data, size_t length) {
-    while (length) {
-      auto count = receive(data, length, false);
-      if (!count)
-        throw NetworkException("Connection closed while reading PROXY header");
-      data += count;
-      length -= count;
-    }
-  };
 
-  // Starbound packets never begin with a PROXY v1 or v2 signature byte, so without one
-  // the connection did not come through the proxy and keeps its socket address.
+  // Check for PROXY V1 or V2 header.
   char first;
-  if (!receive(&first, 1, true) || (first != 'P' && first != '\r'))
+  if (!proxyReceive(socket, &first, 1, true, deadline) || (first != 'P' && first != '\r'))
     return {};
 
-  readExact(&first, 1);
-  if (first == 'P') {
-    std::string line(1, first);
-    while (line.size() < 107 && line.back() != '\n') {
-      char c;
-      readExact(&c, 1);
-      line += c;
-    }
-    if (line.size() < 2 || line.substr(line.size() - 2) != "\r\n")
-      throw NetworkException("Invalid or oversized PROXY v1 header");
-    line.resize(line.size() - 2);
-    std::istringstream stream(line);
-    std::string prefix, protocol, source, destination, sourcePort, destinationPort, extra;
-    if (!(stream >> prefix >> protocol >> source >> destination >> sourcePort >> destinationPort) || (stream >> extra)
-        || line != prefix + " " + protocol + " " + source + " " + destination + " " + sourcePort + " " + destinationPort)
-      throw NetworkException("Invalid PROXY v1 header");
-    auto validPort = [](std::string const& port) {
-      if (port.empty() || port.size() > 5)
-        return false;
-      unsigned value = 0;
-      for (char c : port) {
-        if (c < '0' || c > '9')
-          return false;
-        value = value * 10 + c - '0';
-      }
-      return value <= 65535;
-    };
-    auto src = HostAddress::parseNumeric(String(source));
-    auto dst = HostAddress::parseNumeric(String(destination));
-    if (prefix != "PROXY" || (protocol != "TCP4" && protocol != "TCP6") || !src || !dst
-        || src->mode() != dst->mode() || src->mode() != (protocol == "TCP4" ? NetworkMode::IPv4 : NetworkMode::IPv6)
-        || !validPort(sourcePort) || !validPort(destinationPort))
-      throw NetworkException("Invalid PROXY v1 address or port");
-    return *src;
-  }
+  proxyReadExact(socket, &first, 1, deadline);
+  if (first == 'P')
+    return handleProxyV1Request(socket, first, deadline);
+  if (first == '\r')
+    return handleProxyV2Request(socket, first, deadline);
+  throw NetworkException("Invalid PROXY header signature"); // Should never happen
+}
 
+Maybe<HostAddress> TcpSocket::handleProxyV1Request(TcpSocketPtr const& socket, char first, int64_t deadline) {
+  std::string line(1, first);
+  while (line.size() < 107 && line.back() != '\n') {
+    char c;
+    proxyReadExact(socket, &c, 1, deadline);
+    line += c;
+  }
+  if (line.size() < 2 || line.substr(line.size() - 2) != "\r\n")
+    throw NetworkException("Invalid or oversized PROXY v1 header");
+  line.resize(line.size() - 2);
+  std::istringstream stream(line);
+  std::string prefix, protocol, source, destination, sourcePort, destinationPort, extra;
+  if (!(stream >> prefix >> protocol >> source >> destination >> sourcePort >> destinationPort) || (stream >> extra)
+      || line != prefix + " " + protocol + " " + source + " " + destination + " " + sourcePort + " " + destinationPort)
+    throw NetworkException("Invalid PROXY v1 header");
+  auto validPort = [](std::string const& port) {
+    if (port.empty() || port.size() > 5)
+      return false;
+    unsigned value = 0;
+    for (char c : port) {
+      if (c < '0' || c > '9')
+        return false;
+      value = value * 10 + c - '0';
+    }
+    return value <= 65535;
+  };
+  auto src = HostAddress::parseNumeric(String(source));
+  auto dst = HostAddress::parseNumeric(String(destination));
+  if (prefix != "PROXY" || (protocol != "TCP4" && protocol != "TCP6") || !src || !dst
+      || src->mode() != dst->mode() || src->mode() != (protocol == "TCP4" ? NetworkMode::IPv4 : NetworkMode::IPv6)
+      || !validPort(sourcePort) || !validPort(destinationPort))
+    throw NetworkException("Invalid PROXY v1 address or port");
+  return *src;
+}
+
+Maybe<HostAddress> TcpSocket::handleProxyV2Request(TcpSocketPtr const& socket, char first, int64_t deadline) {
   static unsigned char const signature[] = {'\r', '\n', '\r', '\n', 0, '\r', '\n', 'Q', 'U', 'I', 'T', '\n'};
   unsigned char header[16];
   header[0] = (unsigned char)first;
-  readExact((char*)header + 1, sizeof(header) - 1);
+  proxyReadExact(socket, (char*)header + 1, sizeof(header) - 1, deadline);
   if (!std::equal(signature, signature + sizeof(signature), header) || (header[12] != 0x20 && header[12] != 0x21))
     throw NetworkException("Invalid PROXY v2 signature or command");
   // LOCAL commands (such as proxy health checks) and UNSPEC addresses use the socket address.
   bool local = header[12] == 0x20 || header[13] == 0x00;
-  size_t addressLength = local ? 0 : header[13] == 0x11 ? 12 : header[13] == 0x21 ? 36 : 0;
+  size_t addressLength = local ? 0 : header[13] == 0x11 ? 12
+    : header[13] == 0x21                                ? 36
+                                                        : 0;
   size_t length = ((size_t)header[14] << 8) | header[15];
   if ((!local && !addressLength) || length < addressLength || length > 4096)
     throw NetworkException("Invalid or oversized PROXY v2 address block");
   std::vector<unsigned char> data(length);
-  readExact((char*)data.data(), data.size());
+  proxyReadExact(socket, (char*)data.data(), data.size(), deadline);
   if (local)
     return {};
   return HostAddress(header[13] == 0x11 ? NetworkMode::IPv4 : NetworkMode::IPv6, data.data());

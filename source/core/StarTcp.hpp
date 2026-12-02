@@ -28,9 +28,16 @@ public:
   // Reads an optional PROXY protocol v1 or v2 TCP header within timeout milliseconds, without
   // consuming any data after it. Returns the forwarded client address, or nothing if there is no
   // header or it is a v2 LOCAL/UNSPEC header. Throws NetworkException on an invalid header.
-  static Maybe<HostAddress> receiveProxyAddress(TcpSocketPtr const& socket, unsigned timeout);
+  static Maybe<HostAddress> readProxyRequest(TcpSocketPtr const& socket, unsigned timeout);
 
 private:
+  
+  static size_t proxyReceive(TcpSocketPtr const& socket, char* data, size_t length, bool peek, int64_t deadline);
+  static void proxyReadExact(TcpSocketPtr const& socket, char* data, size_t length, int64_t deadline);
+
+  static Maybe<HostAddress> handleProxyV1Request(TcpSocketPtr const& socket, char first, int64_t deadline);
+  static Maybe<HostAddress> handleProxyV2Request(TcpSocketPtr const& socket, char first, int64_t deadline);
+
   TcpSocket(NetworkMode networkMode);
   TcpSocket(NetworkMode networkMode, SocketImplPtr impl);
 

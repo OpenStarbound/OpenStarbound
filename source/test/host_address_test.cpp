@@ -51,7 +51,7 @@ TEST(ProxyProtocol, ReadsHeadersWithoutConsumingPayload) {
     ASSERT_TRUE(accepted);
     auto data = header + "X";
     ASSERT_EQ(client->send(data.data(), data.size()), data.size());
-    auto address = TcpSocket::receiveProxyAddress(accepted, 1000);
+    auto address = TcpSocket::readProxyRequest(accepted, 1000);
     EXPECT_EQ(address.isValid(), expected.isValid());
     if (address && expected)
       EXPECT_EQ(*address, *expected);
@@ -78,7 +78,7 @@ TEST(ProxyProtocol, ReadsHeadersWithoutConsumingPayload) {
   auto [client, accepted] = proxyTestConnection(listener);
   ASSERT_TRUE(accepted);
   client->close();
-  EXPECT_FALSE(TcpSocket::receiveProxyAddress(accepted, 1000));
+  EXPECT_FALSE(TcpSocket::readProxyRequest(accepted, 1000));
 }
 
 TEST(ProxyProtocol, RejectsInvalidAndIncompleteHeaders) {
@@ -88,7 +88,7 @@ TEST(ProxyProtocol, RejectsInvalidAndIncompleteHeaders) {
     auto [client, accepted] = proxyTestConnection(listener);
     ASSERT_TRUE(accepted);
     ASSERT_EQ(client->send(header.data(), header.size()), header.size());
-    EXPECT_THROW(TcpSocket::receiveProxyAddress(accepted, 100), NetworkException);
+    EXPECT_THROW(TcpSocket::readProxyRequest(accepted, 100), NetworkException);
   };
   check("PROXY UNKNOWN\r\n");
   check("PROXY TCP4 localhost 198.51.100.2 1 2\r\n");

@@ -648,7 +648,7 @@ void UniverseServer::run() {
                 trusted = trusted || proxy.sameHost(address);
               if (trusted) {
                 try {
-                  if (auto forwarded = TcpSocket::receiveProxyAddress(socket, proxyTimeout)) {
+                  if (auto forwarded = TcpSocket::readProxyRequest(socket, proxyTimeout)) {
                     address = *forwarded;
                     Logger::info("UniverseServer: PROXY connection from {} forwarded by {}", address, socket->remoteAddress());
                   }
@@ -657,7 +657,7 @@ void UniverseServer::run() {
                   return;
                 }
               }
-              acceptConnection(UniverseConnection(TcpPacketSocket::open(socket)), address);
+              acceptConnection(UniverseConnection(TcpPacketSocket::open(socket)), address); // while proxytimeout is the same property as clientwaitlimit, another caller of acceptConnection is the local client (line 140), which doesn't have the property.
             }));
           } else {
             Logger::warn("UniverseServer: maximum pending connections, dropping connection from: {}", socket->remoteAddress().address());
