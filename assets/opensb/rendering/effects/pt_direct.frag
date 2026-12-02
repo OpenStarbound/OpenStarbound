@@ -60,8 +60,7 @@ void main() {
       if (atten * l.intensity < 0.003)
         continue;
 
-      int steps = min(30, int(ceil(dist)) + 3);
-      vec3 trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, steps);
+      vec3 trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, 36);
       vec3 contrib = l.color * atten * trans;
 
       if (l.flags > 2.5) {

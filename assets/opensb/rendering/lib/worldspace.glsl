@@ -242,7 +242,7 @@ void resolveAreaLightTarget(WorldLight l, vec2 gridPos, out vec2 targetPos, out 
   targetPos = clamp(gridPos, l.gridPos - l.areaHalf, l.gridPos + l.areaHalf);
   vec2 normOff = abs(targetPos - l.gridPos) / max(l.areaHalf, vec2(0.001));
   float edgeFrac = clamp(max(normOff.x, normOff.y), 0.0, 1.0);
-  areaEdgeWeight = mix(1.0, 0.80, edgeFrac);
+  areaEdgeWeight = mix(1.0, 0.88, edgeFrac);
 }
 
 void decodeClusterSlot(float rawVal, vec2 local, out int idx, out float fade) {

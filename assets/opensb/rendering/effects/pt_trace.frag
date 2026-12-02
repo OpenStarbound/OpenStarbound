@@ -78,18 +78,17 @@ void main() {
       if (atten * l.intensity < 0.0035)
         continue;
 
-      int steps = min(30, int(ceil(dist)) + 3);
       vec3 trans;
       // 2-tap symmetric penumbra on the 3 dominant lights per cluster; fast 1-tap DDA on secondary lights
       if (slot < 3 && l.flags < 2.5 && ptSoftShadowScale > 0.05 && dist > 0.45) {
         vec2 lightDir = toLight / max(dist, 1e-4);
         vec2 perpDir = vec2(-lightDir.y, lightDir.x);
         float penRad = min(l.emitterRadius * 0.55 * ptSoftShadowScale, dist * 0.35);
-        vec3 tA = traceSpectralTransmittance(gridPos, targetPos + perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, steps);
-        vec3 tB = traceSpectralTransmittance(gridPos, targetPos - perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, steps);
+        vec3 tA = traceSpectralTransmittance(gridPos, targetPos + perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
+        vec3 tB = traceSpectralTransmittance(gridPos, targetPos - perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
         trans = 0.5 * (tA + tB);
       } else {
-        trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, steps);
+        trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, 32);
       }
 
       float ndl = 1.0;

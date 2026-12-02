@@ -943,12 +943,12 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         Vec2F center = (c.minPos + c.maxPos) * 0.5f;
         Vec2F areaHalf = (c.maxPos - c.minPos) * 0.5f;
         Vec3F avgColor = c.sumColor / (float)c.count;
-        // Softly accumulate group power while averaging color so dense lamp rows glow richly without whiteout
-        float groupBoost = (c.count > 1) ? (1.0f + 0.22f * logf((float)c.count)) : 1.0f;
+        // Softly accumulate group power while averaging color so merged lamp rows preserve wall penetration without whiteout
+        float groupBoost = (c.count > 1) ? min(1.0f + 0.38f * log2f((float)c.count), 2.25f) : 1.0f;
         Vec3F finalColor = avgColor * groupBoost;
         float finalI = max(finalColor[0], max(finalColor[1], finalColor[2]));
         float maxHalf = max(areaHalf[0], areaHalf[1]);
-        float radius = clamp(c.maxRadius + 0.35f * maxHalf, 6.0f, 38.0f);
+        float radius = clamp(c.maxRadius + 0.45f * maxHalf, 6.0f, 38.0f);
         float emitterRadius = (c.count > 1)
             ? clamp(0.45f + 0.28f * maxHalf, 0.35f, 1.35f)
             : (c.flags == 1.0f ? 0.34f : 0.48f);
@@ -1052,6 +1052,29 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       List<int> clusterRaw((size_t)clusterW * (size_t)clusterH * ClusterLights, -1);
       List<bool> usedInHomeCluster(gpuLights.size(), false);
 
+      // Coarse solid-wall probe so unoccluded lights in the same room outrank bright lights behind solid floors/walls
+      auto coarseOcclusionWeight = [&](Vec2F const& fromPos, Vec2F const& toPos) -> float {
+        int solidHits = 0;
+        int prevX = -99999, prevY = -99999;
+        for (int s = 1; s <= 5; ++s) {
+          float t = (float)s * (1.0f / 6.0f);
+          int px = (int)floor(fromPos[0] + (toPos[0] - fromPos[0]) * t);
+          int py = (int)floor(fromPos[1] + (toPos[1] - fromPos[1]) * t);
+          if (px == prevX && py == prevY)
+            continue;
+          prevX = px;
+          prevY = py;
+          if (px >= 0 && px < (int)gridW && py >= 0 && py < (int)gridH) {
+            if (opticalData[((size_t)py * gridW + (size_t)px) * 4 + 3] >= 0.70f) {
+              ++solidHits;
+              if (solidHits >= 2)
+                return 0.10f;
+            }
+          }
+        }
+        return (solidHits == 1) ? 0.55f : 1.0f;
+      };
+
       for (unsigned cy = 0; cy < clusterH; ++cy) {
         float boxMinY = (float)(cy * ClusterTiles);
         float boxMaxY = boxMinY + (float)ClusterTiles;
@@ -1081,13 +1104,17 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
             if (distSq >= l.radius * l.radius)
               continue;
 
-            // Rank by actual attenuated brightness entering this 8x8 cluster
+            // Rank by actual attenuated brightness entering this 8x8 cluster, weighted by coarse wall occlusion
+            Vec2F nearPt(
+                clamp(l.gridPos[0], boxMinX + 0.5f, boxMaxX - 0.5f),
+                clamp(l.gridPos[1], boxMinY + 0.5f, boxMaxY - 0.5f));
+            float occlW = coarseOcclusionWeight(nearPt, l.gridPos);
             float dist = sqrtf(distSq);
             float normR = 1.0f - dist / max(l.radius, 0.001f);
             float falloff = (normR * normR) / (1.0f + dist * 0.22f);
             float beamBoost = (l.pointBeam > 0.25f) ? 2.5f : 1.0f;
             float particleScale = (l.flags > 2.5f) ? 0.72f : 1.0f;
-            float score = l.intensity * beamBoost * particleScale * falloff;
+            float score = l.intensity * beamBoost * particleScale * falloff * occlW;
 
             if (topCount < ClusterLights || score > topScore[ClusterLights - 1]) {
               int pos = (topCount < ClusterLights) ? topCount++ : (ClusterLights - 1);
@@ -1113,20 +1140,31 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         }
       }
 
-      // Encode each cluster slot with an 8-bit neighbor-missing mask (bits 8..15) so lights dropped
-      // in an adjacent cluster dissolve smoothly before the cluster boundary with zero hard seams.
-      auto clusterHasLight = [&](int ncx, int ncy, int targetIdx) -> bool {
+      // Encode each cluster slot with an 8-bit neighbor-eviction mask (bits 8..15): ONLY set a miss bit when
+      // the light actually overlaps the neighboring cluster AND was crowded out of it (never shorten natural radius!).
+      auto lightEvictedFromNeighbor = [&](int ncx, int ncy, int targetIdx) -> bool {
         if (ncx < 0 || ncx >= (int)clusterW || ncy < 0 || ncy >= (int)clusterH)
-          return true;
+          return false;
+        auto const& l = gpuLights[targetIdx];
+        float nMinX = (float)(ncx * ClusterTiles);
+        float nMaxX = nMinX + (float)ClusterTiles;
+        float nMinY = (float)(ncy * ClusterTiles);
+        float nMaxY = nMinY + (float)ClusterTiles;
+        float dx = max(0.0f, max(nMinX - (l.gridPos[0] + l.areaHalf[0]), (l.gridPos[0] - l.areaHalf[0]) - nMaxX));
+        float dy = max(0.0f, max(nMinY - (l.gridPos[1] + l.areaHalf[1]), (l.gridPos[1] - l.areaHalf[1]) - nMaxY));
+        float effRad = l.radius * 0.94f;
+        if (dx * dx + dy * dy >= effRad * effRad)
+          return false; // Natural radius cutoff — light already attenuates smoothly to 0 before/at the edge
+
         size_t nBase = ((size_t)ncy * clusterW + (size_t)ncx) * ClusterLights;
         for (int k = 0; k < ClusterLights; ++k) {
           int v = clusterRaw[nBase + k];
           if (v < 0)
-            return false;
-          if (v == targetIdx)
             return true;
+          if (v == targetIdx)
+            return false;
         }
-        return false;
+        return true;
       };
 
       for (unsigned cy = 0; cy < clusterH; ++cy) {
@@ -1140,14 +1178,14 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
               continue;
             }
             int miss = 0;
-            if (!clusterHasLight((int)cx - 1, (int)cy,     idx)) miss |= (1 << 0);
-            if (!clusterHasLight((int)cx + 1, (int)cy,     idx)) miss |= (1 << 1);
-            if (!clusterHasLight((int)cx,     (int)cy - 1, idx)) miss |= (1 << 2);
-            if (!clusterHasLight((int)cx,     (int)cy + 1, idx)) miss |= (1 << 3);
-            if (!clusterHasLight((int)cx - 1, (int)cy - 1, idx)) miss |= (1 << 4);
-            if (!clusterHasLight((int)cx + 1, (int)cy - 1, idx)) miss |= (1 << 5);
-            if (!clusterHasLight((int)cx - 1, (int)cy + 1, idx)) miss |= (1 << 6);
-            if (!clusterHasLight((int)cx + 1, (int)cy + 1, idx)) miss |= (1 << 7);
+            if (lightEvictedFromNeighbor((int)cx - 1, (int)cy,     idx)) miss |= (1 << 0);
+            if (lightEvictedFromNeighbor((int)cx + 1, (int)cy,     idx)) miss |= (1 << 1);
+            if (lightEvictedFromNeighbor((int)cx,     (int)cy - 1, idx)) miss |= (1 << 2);
+            if (lightEvictedFromNeighbor((int)cx,     (int)cy + 1, idx)) miss |= (1 << 3);
+            if (lightEvictedFromNeighbor((int)cx - 1, (int)cy - 1, idx)) miss |= (1 << 4);
+            if (lightEvictedFromNeighbor((int)cx + 1, (int)cy - 1, idx)) miss |= (1 << 5);
+            if (lightEvictedFromNeighbor((int)cx - 1, (int)cy + 1, idx)) miss |= (1 << 6);
+            if (lightEvictedFromNeighbor((int)cx + 1, (int)cy + 1, idx)) miss |= (1 << 7);
             lgData[outBase + k] = (float)(idx | (miss << 8));
           }
         }
