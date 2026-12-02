@@ -26,6 +26,17 @@ Either<String, HostAddress> HostAddress::lookup(String const& address) {
   }
 }
 
+Maybe<HostAddress> HostAddress::parseNumeric(String const& address) {
+  if (address.utf8().find('\0') != std::string::npos)
+    return {};
+  uint8_t bytes[16];
+  if (::inet_pton(AF_INET, address.utf8Ptr(), bytes) == 1)
+    return HostAddress(NetworkMode::IPv4, bytes);
+  if (::inet_pton(AF_INET6, address.utf8Ptr(), bytes) == 1)
+    return HostAddress(NetworkMode::IPv6, bytes);
+  return {};
+}
+
 HostAddress::HostAddress(NetworkMode mode, uint8_t* address) {
   set(mode, address);
 }
@@ -101,6 +112,19 @@ bool HostAddress::operator==(HostAddress const& a) const {
   }
 
   return true;
+}
+
+bool HostAddress::sameHost(HostAddress const& a) const {
+  if (m_mode == a.m_mode)
+    return *this == a;
+  auto const& v4 = m_mode == NetworkMode::IPv4 ? *this : a;
+  auto const& v6 = m_mode == NetworkMode::IPv6 ? *this : a;
+  for (size_t i = 0; i < 10; ++i) {
+    if (v6.m_address[i] != 0)
+      return false;
+  }
+  return v6.m_address[10] == 0xff && v6.m_address[11] == 0xff
+      && memcmp(v6.m_address + 12, v4.m_address, 4) == 0;
 }
 
 void HostAddress::set(String const& address) {

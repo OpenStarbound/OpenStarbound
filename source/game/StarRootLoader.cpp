@@ -65,6 +65,7 @@ R"JSON(
 
       "bannedUuids" : [],
       "bannedIPs" : [],
+      "trustedProxyIPs" : [],
 
       "serverName" : "A Starbound Server",
       "maxPlayers" : 8,

@@ -440,7 +440,7 @@ bool UniverseServer::executeForClient(ConnectionId clientId, function<void(World
 
 void UniverseServer::disconnectClient(ConnectionId clientId, String const& reason) {
   RecursiveMutexLocker locker(m_mainLock);
-  m_pendingDisconnections.add(clientId, reason);
+  m_pendingDisconnections.set(clientId, reason);
 }
 
 void UniverseServer::banUser(ConnectionId clientId, String const& reason, pair<bool, bool> banType, Maybe<int> timeout) {
@@ -451,7 +451,29 @@ void UniverseServer::banUser(ConnectionId clientId, String const& reason, pair<b
   else
     doPermBan(clientId, reason, banType);
 
-  m_pendingDisconnections.add(clientId, reason);
+  m_pendingDisconnections.set(clientId, reason);
+}
+
+bool UniverseServer::banIp(String const& addressString, String const& reason, Maybe<int> timeout) {
+  auto address = HostAddress::parseNumeric(addressString);
+  if (!address || (timeout && *timeout <= 0))
+    return false;
+
+  RecursiveMutexLocker locker(m_mainLock);
+  if (timeout) {
+    m_tempBans.append({Time::monotonicMilliseconds() + (int64_t)*timeout * 1000, reason, *address, {}});
+  } else {
+    auto config = Root::singleton().configuration();
+    auto bans = config->get("bannedIPs").toArray();
+    bans.append(JsonObject{{"ip", toString(*address)}, {"reason", reason}});
+    config->set("bannedIPs", bans);
+  }
+  ReadLocker clientsLocker(m_clientsLock);
+  for (auto const& client : m_clients) {
+    if (client.second->remoteAddress() && client.second->remoteAddress()->sameHost(*address))
+      m_pendingDisconnections.set(client.first, reason);
+  }
+  return true;
 }
 
 bool UniverseServer::unbanUuid(String const& uuidString) {
@@ -485,36 +507,36 @@ bool UniverseServer::unbanUuid(String const& uuidString) {
 bool UniverseServer::unbanIp(String const& addressString) {
   RecursiveMutexLocker locker(m_mainLock);
 
-  auto addressLookup = HostAddress::lookup(addressString);
-  if (addressLookup.isLeft()) {
-    return false;
-  } else {
-    HostAddress address = std::move(addressLookup.right());
-    String cleanAddressString = toString(address);
-
-    bool entryFound = false;
-
-    auto config = Root::singleton().configuration();
-    auto bannedIPs = config->get("bannedIPs").toArray();
-    eraseWhere(bannedIPs, [&](Json const& entry) {
-      if (entry.getString("ip") == cleanAddressString) {
-        entryFound = true;
-        return true;
-      }
+  auto address = HostAddress::parseNumeric(addressString);
+  if (!address) {
+    auto lookup = HostAddress::lookup(addressString);
+    if (lookup.isLeft())
       return false;
-    });
-    config->set("bannedIPs", bannedIPs);
-
-    eraseWhere(m_tempBans, [&](TimeoutBan const& b) {
-      if (b.ip && b.ip.value() == address) {
-        entryFound = true;
-        return true;
-      }
-      return false;
-    });
-
-    return entryFound;
+    address = std::move(lookup.right());
   }
+
+  bool entryFound = false;
+  auto config = Root::singleton().configuration();
+  auto bannedIPs = config->get("bannedIPs").toArray();
+  eraseWhere(bannedIPs, [&](Json const& entry) {
+    auto bannedAddress = HostAddress::parseNumeric(entry.getString("ip"));
+    if (bannedAddress && bannedAddress->sameHost(*address)) {
+      entryFound = true;
+      return true;
+    }
+    return false;
+  });
+  config->set("bannedIPs", bannedIPs);
+
+  eraseWhere(m_tempBans, [&](TimeoutBan const& b) {
+    if (b.ip && b.ip->sameHost(*address)) {
+      entryFound = true;
+      return true;
+    }
+    return false;
+  });
+
+  return entryFound;
 }
 
 bool UniverseServer::updatePlanetType(CelestialCoordinate const& coordinate, String const& newType, String const& weatherBiome) {
@@ -606,13 +628,36 @@ void UniverseServer::run() {
       Logger::info("UniverseServer: listening for incoming TCP connections on {}", bindAddress);
 
       try {
+        List<HostAddress> trustedProxies;
+        for (auto const& entry : configuration->get("trustedProxyIPs").iterateArray()) {
+          auto address = HostAddress::parseNumeric(entry.toString());
+          if (!address)
+            throw NetworkException(strf("Invalid trusted proxy IP '{}'", entry.toString()));
+          trustedProxies.append(*address);
+        }
+        unsigned proxyTimeout = assets->json("/universe_server.config:clientWaitLimit").toUInt();
         tcpServer = make_shared<TcpServer>(bindAddress);
-        tcpServer->setAcceptCallback([this, maxPendingConnections](TcpSocketPtr socket) {
+        tcpServer->setAcceptCallback([this, maxPendingConnections, trustedProxies, proxyTimeout](TcpSocketPtr socket) {
           RecursiveMutexLocker acceptThreadsLocker(m_connectionAcceptThreadsMutex);
           if (m_connectionAcceptThreads.size() < maxPendingConnections) {
             Logger::info("UniverseServer: Connection received from: {}", socket->remoteAddress());
-            m_connectionAcceptThreads.append(Thread::invoke("UniverseServer::acceptConnection", [this, socket]() {
-              acceptConnection(UniverseConnection(TcpPacketSocket::open(socket)), socket->remoteAddress().address());
+            m_connectionAcceptThreads.append(Thread::invoke("UniverseServer::acceptConnection", [this, socket, trustedProxies, proxyTimeout]() {
+              auto address = socket->remoteAddress().address();
+              bool trusted = false;
+              for (auto const& proxy : trustedProxies)
+                trusted = trusted || proxy.sameHost(address);
+              if (trusted) {
+                try {
+                  if (auto forwarded = TcpSocket::receiveProxyAddress(socket, proxyTimeout)) {
+                    address = *forwarded;
+                    Logger::info("UniverseServer: PROXY connection from {} forwarded by {}", address, socket->remoteAddress());
+                  }
+                } catch (StarException const& e) {
+                  Logger::warn("UniverseServer: Dropping connection from {}: {}", socket->remoteAddress(), e.what());
+                  return;
+                }
+              }
+              acceptConnection(UniverseConnection(TcpPacketSocket::open(socket)), address);
             }));
           } else {
             Logger::warn("UniverseServer: maximum pending connections, dropping connection from: {}", socket->remoteAddress().address());
@@ -1776,14 +1821,18 @@ Maybe<String> UniverseServer::isBannedUser(Maybe<HostAddress> hostAddress, Uuid 
   if (hostAddress) {
     for (auto const& ban : m_tempBans) {
       if (ban.ip) {
-        if (*ban.ip == *hostAddress) {
+        if (ban.ip->sameHost(*hostAddress)) {
           return ban.reason;
         }
       }
     }
 
     for (auto banEntry : config->get("bannedIPs").iterateArray()) {
-      if (HostAddress(banEntry.getString("ip")) == *hostAddress) {
+      auto addressString = banEntry.getString("ip");
+      auto address = HostAddress::parseNumeric(addressString);
+      if (!address)
+        address = HostAddress(addressString);
+      if (address->sameHost(*hostAddress)) {
         return banEntry.getString("reason");
       }
     }

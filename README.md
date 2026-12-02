@@ -72,6 +72,13 @@ Note: Mods that use StarExtensions features often work with OpenStarbound, StarE
       * You can now specify a range: /settileprotection 0..65535 true
     * `/admin`
       * You can now admin other players: `/admin playerSpecifier` (requires OpenSB server)
+### Server proxy and IP bans
+The server can see players' real IPs when it sits behind a TCP proxy, tunnel or load balancer that supports the [PROXY protocol](https://www.haproxy.org/download/3.0/doc/proxy-protocol.txt) (v1 or v2), such as HAProxy, nginx `stream`, frp or other tunnels. Enable PROXY protocol output in the proxy, then list the IP addresses the proxy connects to the server from in `"trustedProxyIPs"` in the server runtime configuration (normally `storage/starbound_server.config`). Examples: `["127.0.0.1"]` for a proxy or tunnel client on the same machine, or `["10.0.0.5", "fd00::5"]` for proxies elsewhere. Entries must be numeric IPv4 or IPv6 addresses. Restart the server after changing the list. It defaults to empty, so no headers are accepted and direct connections are unchanged.
+
+Connections from a trusted IP may send a PROXY header; connections without one (such as joining the server locally or proxy health checks) and v2 `LOCAL` headers keep their actual socket IP, as do all connections from other IPs. Only trust addresses controlled exclusively by the proxy: anyone who can connect from a trusted address can forge client IPs and bypass IP bans. In particular, trusting localhost also trusts other local processes; restrict access to the game port and to the proxy appropriately. Malformed headers, PROXY v1 `UNKNOWN`, non-TCP headers and v2 headers larger than 4096 bytes are rejected with a warning. An invalid `trustedProxyIPs` entry is logged as an error and disables incoming TCP connections until it is fixed. Forwarded IPs are used for logging and IP bans, not to grant local admin privileges.
+
+Admins can use `/banip <IP> [reason] [seconds]` to ban a numeric IPv4 or IPv6 address, including one that is offline. Quote reasons containing spaces; omit seconds for a persistent ban. A temporary ban lasts until its duration expires or the server restarts. Matching connected players are disconnected; `/unbanip <IP>` removes the ban.
+
 ### Bug Fixes
 * Invalid character inventories are updated when loading in, allowing players to swap inventory mods with pre-existing characters.
 * Fix vanilla world file size bloating issue.

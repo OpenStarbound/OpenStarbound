@@ -20,6 +20,8 @@ public:
 
   // Returns either error or valid HostAddress
   static Either<String, HostAddress> lookup(String const& address);
+  // Parses a numeric IPv4 or IPv6 address without DNS resolution.
+  static Maybe<HostAddress> parseNumeric(String const& address);
 
   // If address is nullptr, constructs the zero address.
   HostAddress(NetworkMode mode = NetworkMode::IPv4, uint8_t* address = nullptr);
@@ -35,6 +37,7 @@ public:
   bool isZero() const;
 
   bool operator==(HostAddress const& a) const;
+  bool sameHost(HostAddress const& a) const;
 
 private:
   void set(String const& address);

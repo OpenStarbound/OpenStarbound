@@ -43,6 +43,7 @@ private:
   String spawnLiquid(ConnectionId connectionId, String const& argumentString);
   String kick(ConnectionId connectionId, String const& argumentString);
   String ban(ConnectionId connectionId, String const& argumentString);
+  String banIp(ConnectionId connectionId, String const& argumentString);
   String unbanIp(ConnectionId connectionId, String const& argumentString);
   String unbanUuid(ConnectionId connectionId, String const& argumentString);
   String list(ConnectionId connectionId, String const& argumentString);

@@ -108,6 +108,7 @@ public:
   bool executeForClient(ConnectionId clientId, function<void(WorldServer*, PlayerPtr)> action);
   void disconnectClient(ConnectionId clientId, String const& reason);
   void banUser(ConnectionId clientId, String const& reason, pair<bool, bool> banType, Maybe<int> timeout);
+  bool banIp(String const& addressString, String const& reason, Maybe<int> timeout);
   bool unbanIp(String const& addressString);
   bool unbanUuid(String const& uuidString);
 

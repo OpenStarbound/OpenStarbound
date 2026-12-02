@@ -129,6 +129,12 @@ void Socket::bind(HostAddressWithPort const& addressWithPort) {
   if (::bind(m_impl->socketDesc, (struct sockaddr*)&sockAddr, sockAddrLen) < 0)
     throw NetworkException(strf("Cannot bind socket to {}: {}", m_localAddress, netErrorString()));
 
+  if (m_localAddress.port() == 0) {
+    sockAddrLen = sizeof(sockAddr);
+    if (::getsockname(m_impl->socketDesc, (struct sockaddr*)&sockAddr, &sockAddrLen) == 0)
+      setAddressFromNative(m_localAddress, m_networkMode, &sockAddr);
+  }
+
   m_socketMode = SocketMode::Bound;
 
   Logger::debug("bind {} ({})", addressWithPort, m_impl->socketDesc);

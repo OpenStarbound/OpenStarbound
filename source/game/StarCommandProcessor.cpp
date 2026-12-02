@@ -693,6 +693,25 @@ String CommandProcessor::ban(ConnectionId connectionId, String const& argumentSt
       arguments[0], toKick, reason);
 }
 
+String CommandProcessor::banIp(ConnectionId connectionId, String const& argumentString) {
+  if (auto errorMsg = adminCheck(connectionId, "ban an IP"))
+    return *errorMsg;
+
+  auto arguments = m_parser.tokenizeToStringList(argumentString);
+  if (arguments.empty() || arguments.size() > 3)
+    return "Usage: /banip <IP> [reason] [seconds]";
+  String reason = arguments.size() >= 2 ? arguments[1] : "Banned";
+  Maybe<int> timeout;
+  if (arguments.size() == 3) {
+    timeout = maybeLexicalCast<int>(arguments[2]);
+    if (!timeout || *timeout <= 0)
+      return strf("Invalid ban duration '{}': expected positive seconds", arguments[2]);
+  }
+  if (!m_universe->banIp(arguments[0], reason, timeout))
+    return strf("'{}' is not a valid numeric IP address", arguments[0]);
+  return strf("Successfully banned IP {}. Reason: {}", arguments[0], reason);
+}
+
 String CommandProcessor::unbanIp(ConnectionId connectionId, String const& argumentString) {
   if (auto errorMsg = adminCheck(connectionId, "unban a user"))
     return *errorMsg;
@@ -1031,6 +1050,7 @@ const CaseInsensitiveStringMap<std::function<String(CommandProcessor*, Connectio
   add("serverwhoami", &CommandProcessor::whoami);
   add("kick", &CommandProcessor::kick);
   add("ban", &CommandProcessor::ban);
+  add("banip", &CommandProcessor::banIp);
   add("unbanip", &CommandProcessor::unbanIp);
   add("unbanuuid", &CommandProcessor::unbanUuid);
   add("list", &CommandProcessor::list);
