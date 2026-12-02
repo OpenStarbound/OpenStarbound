@@ -71,6 +71,7 @@ uniform bool hasTilePreview;        // True when Matter Manipulator / Paint Tool
 uniform bool monochromeLighting;    // True when monochrome lighting is enabled
 uniform bool worldFullbright;       // True when world fullbright is enabled
 uniform int renderLayer;            // Current world render layer ID
+uniform int tileRenderLayer;        // 0 = non-tile/entities, 1 = background tiles, 2 = foreground/midground tiles
 ```
 
 Fullscreen effects using `basic.vert` also automatically receive:
@@ -106,7 +107,7 @@ Declared in `/rendering/opengl.config` and updated every frame:
   - `R`: Foreground 8-bit sloped corner cut bitmask (`slopeUL/UR/LL/LR` + `outerCornerUL/UR/LL/LR`).
   - `G`: Background 8-bit sloped corner cut bitmask.
   - `B`: Per-tile surface specularity `[0, 1]` (used by per-pixel normal relief & specular shading).
-  - `A`: Reserved (`1.0`).
+  - `A`: 8-bit 4-way same-material tile connectivity bitmask (bits 0..3 = foreground L/R/D/U, bits 4..7 = background L/R/D/U; used for seamless connected-tile normal mapping).
 - **`worldTilePreview`** (`RGBA8`, `tileGridSize`, linear-filtered, uploaded only when `hasTilePreview == true`):
   - `RGB`: Tool preview highlight tint color (Matter Manipulator, Paint Tool, background block placement).
   - `A`: `1.0` on highlighted preview tiles, `0.0` elsewhere.

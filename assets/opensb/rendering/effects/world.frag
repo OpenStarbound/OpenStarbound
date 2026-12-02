@@ -17,8 +17,11 @@ uniform float lightMapMultiplier;
 uniform sampler2D ptLightMap;
 uniform vec2 ptLightMapSize;
 uniform sampler2D worldTileShape;
+uniform sampler2D worldTileOptical;
+uniform sampler2D worldTileBackground;
 uniform sampler2D worldTilePreview;
 uniform bool hasTilePreview;
+uniform int tileRenderLayer;
 uniform vec2 tileGridOrigin;
 uniform vec2 tileGridSize;
 uniform vec2 worldSize;
@@ -132,21 +135,118 @@ float texLum(vec4 c, float centerH) {
   return (c.a > 0.35) ? dot(c.rgb, vec3(0.299, 0.587, 0.114)) : (centerH - 0.12);
 }
 
+bool isTileCellOccupied(ivec2 c, ivec2 maxCell, int layer) {
+  ivec2 cc = clamp(c, ivec2(0), maxCell);
+  if (layer == 1)
+    return texelFetch(worldTileBackground, cc, 0).a > 0.08;
+  return texelFetch(worldTileOptical, cc, 0).a > 0.25;
+}
+
 // Compute per-pixel texture normal relief + material-aware specular glint using the world light gradient!
 vec3 applyPerPixelNormalShading(vec4 centerTex, vec3 baseColor, vec3 lightRgb, vec2 screenUv) {
-  if (ptNormalStrength <= 0.01)
+  float hC = dot(centerTex.rgb, vec3(0.299, 0.587, 0.114));
+  // Skip normal relief on disabled strength, transparent fades, or pure-black shadow overlay tiles (tiles/shadows.png)
+  if (ptNormalStrength <= 0.01 || centerTex.a < 0.35 || hC < 0.015)
     return baseColor * lightRgb;
 
+  vec2 gd = fragmentWorldPosition - tileGridOrigin;
+  if (worldSize.x > 1.0) {
+    float halfW = worldSize.x * 0.5;
+    if (gd.x > halfW) gd.x -= worldSize.x;
+    else if (gd.x < -halfW) gd.x += worldSize.x;
+  }
+  ivec2 maxCell = max(ivec2(0), ivec2(tileGridSize + vec2(0.5)) - ivec2(1));
+  ivec2 cell = clamp(ivec2(floor(gd)), ivec2(0), maxCell);
+  vec4 shapeInfo = texelFetch(worldTileShape, cell, 0);
+  float specHint = shapeInfo.b;
+
   vec2 invTexSize = 1.0 / max(activeTextureSize(), vec2(1.0));
-  float hC = dot(centerTex.rgb, vec3(0.299, 0.587, 0.114));
-  float hL = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(-invTexSize.x,  0.0)), hC);
-  float hR = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( invTexSize.x,  0.0)), hC);
-  float hD = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( 0.0, -invTexSize.y)), hC);
-  float hU = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( 0.0,  invTexSize.y)), hC);
+  float hL, hR, hD, hU;
+  bool connectedEdgeX = false;
+  bool connectedEdgeY = false;
+
+  if (tileRenderLayer > 0 && isTileCellOccupied(cell, maxCell, tileRenderLayer)) {
+    // Connected-tile normal mapping: prevent 8x8 tile border texels (px = 0 or 7) from sampling
+    // outside the tile's atlas UV rect into dark edge-border pieces or transparent padding.
+    int rawConn = int(shapeInfo.a * 255.0 + 0.5);
+    int conn = (tileRenderLayer == 1) ? ((rawConn >> 4) & 15) : (rawConn & 15);
+    bool connL = (conn & 1) != 0;
+    bool connR = (conn & 2) != 0;
+    bool connD = (conn & 4) != 0;
+    bool connU = (conn & 8) != 0;
+
+    ivec2 px = clamp(ivec2(floor(fract(fragmentWorldPosition) * 8.0)), ivec2(0), ivec2(7));
+    bool atL = (px.x == 0);
+    bool atR = (px.x == 7);
+    bool atD = (px.y == 0);
+    bool atU = (px.y == 7);
+
+    if (atL) {
+      if (connL) {
+        hL = hC;
+        connectedEdgeX = true;
+      } else {
+        bool airL = !isTileCellOccupied(cell + ivec2(-1, 0), maxCell, tileRenderLayer);
+        hL = hC - (airL ? 0.07 : 0.025);
+      }
+    } else {
+      hL = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(-invTexSize.x, 0.0)), hC);
+    }
+
+    if (atR) {
+      if (connR) {
+        hR = hC;
+        connectedEdgeX = true;
+      } else {
+        bool airR = !isTileCellOccupied(cell + ivec2(1, 0), maxCell, tileRenderLayer);
+        hR = hC - (airR ? 0.07 : 0.025);
+      }
+    } else {
+      hR = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(invTexSize.x, 0.0)), hC);
+    }
+
+    if (atD) {
+      if (connD) {
+        hD = hC;
+        connectedEdgeY = true;
+      } else {
+        bool airD = !isTileCellOccupied(cell + ivec2(0, -1), maxCell, tileRenderLayer);
+        hD = hC - (airD ? 0.07 : 0.025);
+      }
+    } else {
+      hD = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(0.0, -invTexSize.y)), hC);
+    }
+
+    if (atU) {
+      if (connU) {
+        hU = hC;
+        connectedEdgeY = true;
+      } else {
+        bool airU = !isTileCellOccupied(cell + ivec2(0, 1), maxCell, tileRenderLayer);
+        hU = hC - (airU ? 0.07 : 0.025);
+      }
+    } else {
+      hU = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(0.0, invTexSize.y)), hC);
+    }
+  } else {
+    hL = texLum(sampleAtlas(fragmentTextureCoordinate + vec2(-invTexSize.x,  0.0)), hC);
+    hR = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( invTexSize.x,  0.0)), hC);
+    hD = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( 0.0, -invTexSize.y)), hC);
+    hU = texLum(sampleAtlas(fragmentTextureCoordinate + vec2( 0.0,  invTexSize.y)), hC);
+  }
+
+  float gx = hL - hR;
+  float gy = hD - hU;
+  // Suppress subtle low-contrast 1px tiling seams across connected same-material blocks
+  // while preserving bold intentional features like brick mortar and panel ribs.
+  if (connectedEdgeX)
+    gx *= smoothstep(0.035, 0.12, abs(gx));
+  if (connectedEdgeY)
+    gy *= smoothstep(0.035, 0.12, abs(gy));
 
   // Tangent-space normal derived from pixel-art heightfield
   float bumpScale = 2.6 * clamp(ptNormalStrength, 0.0, 2.0);
-  vec3 N = normalize(vec3((hL - hR) * bumpScale, (hD - hU) * bumpScale, 1.0));
+  vec3 N = normalize(vec3(gx * bumpScale, gy * bumpScale, 1.0));
 
   // Extract dominant 2D world light direction from local ptLightMap luminance gradient
   vec2 ptStep = 1.75 / max(ptLightMapSize, vec2(1.0));
@@ -171,23 +271,13 @@ vec3 applyPerPixelNormalShading(vec4 centerTex, vec3 baseColor, vec3 lightRgb, v
   float reliefAmount = clamp(0.45 * ptNormalStrength * directionalConfidence, 0.0, 0.75);
   float diffuseFactor = mix(1.0, 0.72 + 0.44 * ndl, reliefAmount);
 
-  // Material-aware Blinn-Phong micro-specular (metal/glass/crystal/ice/slime gleam; dirt/wood stay matte)
-  vec2 gd = fragmentWorldPosition - tileGridOrigin;
-  if (worldSize.x > 1.0) {
-    float halfW = worldSize.x * 0.5;
-    if (gd.x > halfW) gd.x -= worldSize.x;
-    else if (gd.x < -halfW) gd.x += worldSize.x;
-  }
-  ivec2 maxCell = max(ivec2(0), ivec2(tileGridSize + vec2(0.5)) - ivec2(1));
-  ivec2 cell = clamp(ivec2(floor(gd)), ivec2(0), maxCell);
-  float specHint = texelFetch(worldTileShape, cell, 0).b;
-
   vec3 V = vec3(0.0, 0.0, 1.0);
   vec3 H = normalize(L + V);
   float spec = pow(max(dot(N, H), 0.0), 18.0);
-  // Highlight edge/bevel pixels slightly more than flat uniform patches
-  float edgeDetail = clamp(length(vec2(hL - hR, hD - hU)) * 3.5, 0.0, 1.0);
-  vec3 specular = lightRgb * (spec * specHint * edgeDetail * 0.34 * ptNormalStrength * directionalConfidence);
+  // Highlight edge/bevel pixels slightly more than flat uniform patches, gated by albedo/alpha so shadow quads stay matte
+  float edgeDetail = clamp(length(vec2(gx, gy)) * 3.5, 0.0, 1.0);
+  float specMask = smoothstep(0.03, 0.14, hC) * smoothstep(0.35, 0.85, centerTex.a);
+  vec3 specular = lightRgb * (spec * specHint * edgeDetail * specMask * 0.34 * ptNormalStrength * directionalConfidence);
   specular = specular / (vec3(1.0) + specular * 1.6);
 
   return baseColor * lightRgb * diffuseFactor + specular;

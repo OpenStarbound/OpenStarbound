@@ -717,10 +717,38 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         bgData[idx + 2] = (uint8_t)clamp<int>((int)(bgAlbedo[2] * 255.0f + 0.5f), 0, 255);
         bgData[idx + 3] = (uint8_t)clamp<int>((int)(bgOpacity * 255.0f + 0.5f), 0, 255);
 
+        // 4-way same-material connectivity mask for seamless connected-tile normal mapping:
+        // bits 0..3 = foreground (L, R, D, U), bits 4..7 = background (L, R, D, U)
+        uint8_t connMask = 0;
+        if (isRealMaterial(tile.foreground) || tile.foreground == StructureMaterialId) {
+          auto sameFg = [&](int dx, int dy) -> bool {
+            auto const& nt = m_tileArray->tile(Vec2I(wx + dx, wy + dy));
+            return nt.foreground == tile.foreground
+                && nt.foregroundColorVariant == tile.foregroundColorVariant
+                && nt.foregroundHueShift == tile.foregroundHueShift;
+          };
+          if (sameFg(-1,  0)) connMask |= (1u << 0);
+          if (sameFg( 1,  0)) connMask |= (1u << 1);
+          if (sameFg( 0, -1)) connMask |= (1u << 2);
+          if (sameFg( 0,  1)) connMask |= (1u << 3);
+        }
+        if (isRealMaterial(tile.background) || tile.background == StructureMaterialId) {
+          auto sameBg = [&](int dx, int dy) -> bool {
+            auto const& nt = m_tileArray->tile(Vec2I(wx + dx, wy + dy));
+            return nt.background == tile.background
+                && nt.backgroundColorVariant == tile.backgroundColorVariant
+                && nt.backgroundHueShift == tile.backgroundHueShift;
+          };
+          if (sameBg(-1,  0)) connMask |= (1u << 4);
+          if (sameBg( 1,  0)) connMask |= (1u << 5);
+          if (sameBg( 0, -1)) connMask |= (1u << 6);
+          if (sameBg( 0,  1)) connMask |= (1u << 7);
+        }
+
         shapeData[idx + 0] = fgSlopeMask;
         shapeData[idx + 1] = bgSlopeMask;
         shapeData[idx + 2] = (uint8_t)clamp<int>((int)(specularity * 255.0f + 0.5f), 0, 255);
-        shapeData[idx + 3] = 255;
+        shapeData[idx + 3] = connMask;
 
         Vec3F emit(0.0f, 0.0f, 0.0f);
         if (tile.foreground != EmptyMaterialId || tile.foregroundMod != NoModId)

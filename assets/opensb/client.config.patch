@@ -187,8 +187,7 @@
         },
         "ptSimplifiedLighting" : {
           "label" : "Simplified Lighting",
-          "type" : "select",
-          "values" : ["Off", "On"],
+          "type" : "checkbox",
           "default" : 1,
           "effects" : ["pt_direct", "pt_trace"]
         }

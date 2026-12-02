@@ -114,7 +114,10 @@ local function addOption(data, i, added)
     position = {62, 6}
   }
   widget.addChild(fmt("%s.%s", OPTIONS_WIDGET, name), label, "text")
-  local value = data.default or 0
+  local value = data.default
+  if value == nil then
+    value = 0
+  end
   if not shaderConfig[activeGroup] then
     shaderConfig[activeGroup] = {parameters={}}
   end
@@ -179,6 +182,24 @@ local function addOption(data, i, added)
     for k,v in next, buttons do
       widget.setData(v.widget,{option=data,index=v.index,buttons=buttons})
     end
+  elseif data.type == "checkbox" or data.type == "toggle" then
+    local isChecked = (value == true) or (type(value) == "number" and value ~= 0)
+    local checkbox = {
+      type = "button",
+      callback = "checkboxOptionPressed",
+      position = {165, y + 2},
+      pressedOffset = {0, 0},
+      base = "/interface/optionsmenu/checkboxnocheck.png",
+      hover = "/interface/optionsmenu/checkboxnocheckhover.png",
+      baseImageChecked = "/interface/optionsmenu/checkboxcheck.png",
+      hoverImageChecked = "/interface/optionsmenu/checkboxcheckhover.png",
+      checkable = true,
+      checked = isChecked
+    }
+    name = "check_"..data.name
+    added[#added + 1] = name
+    widget.addChild(OPTIONS_WIDGET, checkbox, name)
+    widget.setData(fmt("%s.%s", OPTIONS_WIDGET, name), {option = data})
     --[[local bge = {
       type = "image",
       file = PATH.."selectend.png",
@@ -231,6 +252,21 @@ function selectOptionPressed(button,bdata)
   updateParameter(parameter,oname,value)
   shaderConfig[activeGroup].parameters[oname] = value
   root.setConfiguration("postProcessGroups",shaderConfig)
+end
+
+function checkboxOptionPressed(checkbox, cdata)
+  local checked = widget.getChecked(fmt("%s.%s", OPTIONS_WIDGET, checkbox))
+  local oname = cdata.option.name
+  local parameter = groups[activeGroup].parameters[oname]
+  local value
+  if type(parameter.default) == "boolean" then
+    value = checked
+  else
+    value = checked and 1 or 0
+  end
+  updateParameter(parameter, oname, value)
+  shaderConfig[activeGroup].parameters[oname] = value
+  root.setConfiguration("postProcessGroups", shaderConfig)
 end
 
 local function addEnabled(groupname, i, added)

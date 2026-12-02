@@ -92,6 +92,7 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
   m_renderer->setGlobalEffectParameter("monochromeLighting", monochromeLighting);
   m_renderer->setGlobalEffectParameter("worldFullbright", renderData.isFullbright);
   m_renderer->setGlobalEffectParameter("renderLayer", 0);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 0);
 
   if (sd.valid) {
     m_renderer->setGlobalEffectParameter("worldTime", sd.worldTime);
@@ -258,13 +259,17 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
   drawDrawableSet(renderData.backgroundOverlays);
   renderEntitiesUntil(RenderLayerBackgroundTile);
   m_renderer->setGlobalEffectParameter("renderLayer", 3);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 1);
   m_tilePainter->renderBackground(m_camera);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 0);
   if (stageCallback)
     stageCallback(RenderStage::PostBackground);
 
   m_renderer->setGlobalEffectParameter("renderLayer", 4);
   renderEntitiesUntil(RenderLayerPlatform);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 2);
   m_tilePainter->renderMidground(m_camera);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 0);
   renderEntitiesUntil(RenderLayerBackParticle);
   renderParticles(renderData, Particle::Layer::Back);
   renderEntitiesUntil(RenderLayerLiquid);
@@ -277,7 +282,9 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
   renderEntitiesUntil(RenderLayerMiddleParticle);
   renderParticles(renderData, Particle::Layer::Middle);
   renderEntitiesUntil(RenderLayerForegroundTile);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 2);
   m_tilePainter->renderForeground(m_camera);
+  m_renderer->setGlobalEffectParameter("tileRenderLayer", 0);
   m_renderer->setGlobalEffectParameter("renderLayer", 7);
   renderEntitiesUntil(RenderLayerForegroundOverlay);
   drawDrawableSet(renderData.foregroundOverlays);
