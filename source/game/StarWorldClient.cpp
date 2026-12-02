@@ -816,18 +816,9 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       if (maxI <= 0.004f)
         continue;
       Vec2F gp = resolveGridPos(light.position);
-      float baseRange;
-      float maxRange;
-      if (simplifiedLighting) {
-        baseRange = (light.type == LightType::Point) ? 28.0f
-            : (light.type == LightType::PointAsSpread ? 24.0f : 22.0f);
-        maxRange = 36.0f;
-      } else {
-        baseRange = (light.type == LightType::Point) ? 38.0f
-            : (light.type == LightType::PointAsSpread ? 34.0f : 30.0f);
-        maxRange = 48.0f;
-      }
-      float radius = clamp(maxI * baseRange, 6.0f, maxRange);
+      float baseRange = (light.type == LightType::Point) ? 38.0f
+          : (light.type == LightType::PointAsSpread ? 34.0f : 30.0f);
+      float radius = clamp(maxI * baseRange, 6.0f, 48.0f);
       if (gp[0] < -radius || gp[0] > (float)gridW + radius || gp[1] < -radius || gp[1] > (float)gridH + radius)
         continue;
       Vec2F beamDir = Vec2F(1.0f, 0.0f).rotate(light.beamAngle);
@@ -948,7 +939,7 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         Vec3F finalColor = avgColor * groupBoost;
         float finalI = max(finalColor[0], max(finalColor[1], finalColor[2]));
         float maxHalf = max(areaHalf[0], areaHalf[1]);
-        float radius = clamp(c.maxRadius + 0.45f * maxHalf, 6.0f, 38.0f);
+        float radius = clamp(c.maxRadius + 0.45f * maxHalf, 6.0f, 48.0f);
         float emitterRadius = (c.count > 1)
             ? clamp(0.45f + 0.28f * maxHalf, 0.35f, 1.35f)
             : (c.flags == 1.0f ? 0.34f : 0.48f);
@@ -1105,10 +1096,22 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
               continue;
 
             // Rank by actual attenuated brightness entering this 8x8 cluster, weighted by coarse wall occlusion
+            // Probe 3 points along the cluster's light-facing edge so doorway/window beams always get full priority.
             Vec2F nearPt(
                 clamp(l.gridPos[0], boxMinX + 0.5f, boxMaxX - 0.5f),
                 clamp(l.gridPos[1], boxMinY + 0.5f, boxMaxY - 0.5f));
             float occlW = coarseOcclusionWeight(nearPt, l.gridPos);
+            if (occlW < 1.0f) {
+              if (dx >= dy) {
+                occlW = max(occlW, coarseOcclusionWeight(Vec2F(nearPt[0], boxMinY + 1.0f), l.gridPos));
+                if (occlW < 1.0f)
+                  occlW = max(occlW, coarseOcclusionWeight(Vec2F(nearPt[0], boxMaxY - 1.0f), l.gridPos));
+              } else {
+                occlW = max(occlW, coarseOcclusionWeight(Vec2F(boxMinX + 1.0f, nearPt[1]), l.gridPos));
+                if (occlW < 1.0f)
+                  occlW = max(occlW, coarseOcclusionWeight(Vec2F(boxMaxX - 1.0f, nearPt[1]), l.gridPos));
+              }
+            }
             float dist = sqrtf(distSq);
             float normR = 1.0f - dist / max(l.radius, 0.001f);
             float falloff = (normR * normR) / (1.0f + dist * 0.22f);
