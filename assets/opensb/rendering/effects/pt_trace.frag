@@ -4,6 +4,8 @@
 
 uniform sampler2D ptDirectTex;
 uniform vec2 ptDirectSize;
+uniform sampler2D ptDirectFill;
+uniform vec2 ptDirectFillSize;
 
 uniform float ptRayCount;
 uniform float ptBounceIntensity;
@@ -46,17 +48,20 @@ void main() {
   float halton4 = (cyclicFrame == 0) ? 0.125 : ((cyclicFrame == 1) ? 0.625 : ((cyclicFrame == 2) ? 0.375 : 0.875));
 
   // =========================================================================
-  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Tiled Top-16 Area Lights + Seamless Border Fade)
+  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS
+  //    Simplified mode: trace top 5 Hero lights at 1/3-res with soft penumbra, and composite
+  //    secondary Fill lights (slots 5..15) in 1 bilinear fetch from tile-grid ptDirectFill MRT!
   // =========================================================================
   vec3 directLight = vec3(0.0);
   vec3 particleLight = vec3(0.0);
   int count = min(lightCount, 128);
 
   if (ptSimplifiedLighting != 0 && count > 0) {
-    int clusterIdx[16];
-    float clusterFade[16];
-    fetchClusterLights(gridPos, clusterIdx, clusterFade);
-    for (int slot = 0; slot < 16; ++slot) {
+    int clusterIdx[5];
+    float clusterFade[5];
+    ivec2 clusterCoord;
+    fetchClusterHeroLights(gridPos, clusterIdx, clusterFade, clusterCoord);
+    for (int slot = 0; slot < 5; ++slot) {
       int idx = clusterIdx[slot];
       if (idx < 0 || idx >= count)
         break;
@@ -79,7 +84,7 @@ void main() {
         continue;
 
       vec3 trans;
-      // 2-tap symmetric penumbra on the 3 dominant lights per cluster; fast 1-tap DDA on secondary lights
+      // 2-tap symmetric penumbra on the 3 dominant lights per cluster; fast 1-tap DDA on slots 3..4
       if (slot < 3 && l.flags < 2.5 && ptSoftShadowScale > 0.05 && dist > 0.45) {
         vec2 lightDir = toLight / max(dist, 1e-4);
         vec2 perpDir = vec2(-lightDir.y, lightDir.x);
@@ -103,6 +108,17 @@ void main() {
       } else {
         directLight += contrib;
       }
+    }
+
+    // Composite secondary fill lights (slots 5..15) computed at tile-grid res in pt_direct (attachment 1).
+    // Clamping bilinear UV inside the current 4x4 cluster prevents double-counting when a light switches
+    // between slot 4 (Hero) and slot 5 (Fill) across adjacent clusters.
+    if (clusterIdx[4] >= 0) {
+      vec2 cMin = vec2(clusterCoord * 4) + vec2(0.5);
+      vec2 cMax = vec2(clusterCoord * 4 + 4) - vec2(0.5);
+      vec2 fillPos = clamp(gridPos, cMin, cMax);
+      vec2 fillUv = clamp(fillPos / max(ptDirectFillSize, vec2(1.0)), vec2(0.0), vec2(1.0));
+      directLight += texture(ptDirectFill, fillUv).rgb;
     }
   } else {
     for (int i = 0; i < count; ++i) {

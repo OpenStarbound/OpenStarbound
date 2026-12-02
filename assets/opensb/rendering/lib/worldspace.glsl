@@ -304,6 +304,23 @@ void fetchClusterLights(vec2 gridPos, out int indices[16], out float fades[16]) 
   decodeClusterSlot(t3.w, local, indices[15], fades[15]);
 }
 
+// Fast 2-fetch loader for the top 5 Hero lights per 4x4 cluster (used by 1/3-res pt_trace;
+// secondary fill lights in slots 5..15 are evaluated cheaply at tile-grid res into ptDirectFill MRT!)
+void fetchClusterHeroLights(vec2 gridPos, out int indices[5], out float fades[5], out ivec2 clusterCoord) {
+  ivec2 gSize = max(ivec2(1), ivec2(lightGridSize + vec2(0.5)));
+  vec2 scaled = gridPos * 0.25;
+  ivec2 c = clamp(ivec2(floor(scaled)), ivec2(0), gSize - ivec2(1));
+  clusterCoord = c;
+  vec2 local = clamp(scaled - vec2(c), vec2(0.0), vec2(1.0));
+  vec4 t0 = texelFetch(worldLightGrid, ivec2(c.x * 4,     c.y), 0);
+  vec4 t1 = texelFetch(worldLightGrid, ivec2(c.x * 4 + 1, c.y), 0);
+  decodeClusterSlot(t0.x, local, indices[0], fades[0]);
+  decodeClusterSlot(t0.y, local, indices[1], fades[1]);
+  decodeClusterSlot(t0.z, local, indices[2], fades[2]);
+  decodeClusterSlot(t0.w, local, indices[3], fades[3]);
+  decodeClusterSlot(t1.x, local, indices[4], fades[4]);
+}
+
 // --- Noise, Hash & Color Space Utilities ---
 
 float luminance(vec3 c) {

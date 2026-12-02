@@ -14,6 +14,7 @@ in vec2 fragmentUv;
 in vec2 fragmentWorldPosition;
 
 out vec4 outColor;
+out vec4 outColor1;
 
 vec3 fetchPrevDirect(ivec2 prevCell) {
   ivec2 pSize = ivec2(prevDirectSize + vec2(0.5));
@@ -31,8 +32,12 @@ void main() {
   vec4 selfEmit = fetchTileEmission(cell);
 
   // 1) Direct dynamic lights with exact spectral DDA transmittance
+  //    In Simplified mode, split top 5 Hero lights from secondary Fill lights (slots 5..15) so pt_trace
+  //    only needs to raymarch the top 5 at 1/3-res and composites slots 5..15 from outColor1 (ptDirectFill)!
   vec3 direct = vec3(0.0);
+  vec3 fillDirect = vec3(0.0);
   vec3 particleAccum = vec3(0.0);
+  vec3 fillParticle = vec3(0.0);
   int count = min(lightCount, 128);
 
   if (ptSimplifiedLighting != 0 && count > 0) {
@@ -65,8 +70,12 @@ void main() {
 
       if (l.flags > 2.5) {
         particleAccum = max(particleAccum, contrib) + min(particleAccum, contrib) * 0.25;
+        if (slot >= 5)
+          fillParticle = max(fillParticle, contrib) + min(fillParticle, contrib) * 0.25;
       } else {
         direct += contrib;
+        if (slot >= 5)
+          fillDirect += contrib;
       }
     }
   } else {
@@ -169,4 +178,5 @@ void main() {
   vec3 totalRadiance = direct + sky + emit + multiBounce * feedbackGain;
 
   outColor = vec4(clamp(totalRadiance, vec3(0.0), vec3(10.0)), 1.0);
+  outColor1 = vec4(clamp(fillDirect + fillParticle, vec3(0.0), vec3(10.0)), 1.0);
 }

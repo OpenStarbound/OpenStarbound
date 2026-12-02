@@ -643,6 +643,11 @@ void OpenGlRenderer::loadEffectConfig(String const& name, Json const& effectConf
     glAttachShader(program, vertexShader);
   if (fragmentShader)
     glAttachShader(program, fragmentShader);
+  // Bind standard MRT fragment output names so GLSL 140 effects can use multiple attachments seamlessly
+  glBindFragDataLocation(program, 0, "outColor");
+  glBindFragDataLocation(program, 1, "outColor1");
+  glBindFragDataLocation(program, 2, "outColor2");
+  glBindFragDataLocation(program, 3, "outColor3");
   glLinkProgram(program);
 
   if (vertexShader)
