@@ -103,6 +103,20 @@ GraphicsMenu::GraphicsMenu(PaneManager* manager,UniverseClientPtr client)
     bool checked = fetchChild<ButtonWidget>("newLightingCheckbox")->isChecked();
     m_localChanges.set("newLighting", checked);
     Root::singleton().configuration()->set("newLighting", checked);
+    if (checked) {
+      m_localChanges.set("pathTracedLighting", false);
+      Root::singleton().configuration()->set("pathTracedLighting", false);
+    }
+    syncGui();
+  });
+  reader.registerCallback("pathTracedLightingCheckbox", [=](Widget*) {
+    bool checked = fetchChild<ButtonWidget>("pathTracedLightingCheckbox")->isChecked();
+    m_localChanges.set("pathTracedLighting", checked);
+    Root::singleton().configuration()->set("pathTracedLighting", checked);
+    if (checked) {
+      m_localChanges.set("newLighting", false);
+      Root::singleton().configuration()->set("newLighting", false);
+    }
     syncGui();
   });
   reader.registerCallback("hdrCheckbox", [=](Widget*) {
@@ -177,6 +191,7 @@ StringList const GraphicsMenu::ConfigKeys = {
   "hardwareCursor",
   "monochromeLighting",
   "newLighting",
+  "pathTracedLighting",
   "hdr"
 };
 
@@ -244,7 +259,10 @@ void GraphicsMenu::syncGui() {
   fetchChild<ButtonWidget>("multiTextureCheckbox")->setChecked(m_localChanges.get("useMultiTexturing").optBool().value(true));
   fetchChild<ButtonWidget>("antiAliasingCheckbox")->setChecked(m_localChanges.get("antiAliasing").toBool());
   fetchChild<ButtonWidget>("monochromeCheckbox")->setChecked(m_localChanges.get("monochromeLighting").toBool());
-  fetchChild<ButtonWidget>("newLightingCheckbox")->setChecked(m_localChanges.get("newLighting").optBool().value(true));
+  bool pathTraced = m_localChanges.get("pathTracedLighting").optBool().value(true);
+  bool newLight = !pathTraced && m_localChanges.get("newLighting").optBool().value(false);
+  fetchChild<ButtonWidget>("newLightingCheckbox")->setChecked(newLight);
+  fetchChild<ButtonWidget>("pathTracedLightingCheckbox")->setChecked(pathTraced);
   fetchChild<ButtonWidget>("hardwareCursorCheckbox")->setChecked(m_localChanges.get("hardwareCursor").toBool());
   fetchChild<ButtonWidget>("hdrCheckbox")->setChecked(m_localChanges.get("hdr").optBool().value(true));
 }
@@ -252,6 +270,9 @@ void GraphicsMenu::syncGui() {
 void GraphicsMenu::apply() {
   auto configuration = Root::singleton().configuration();
   for (auto p : m_localChanges) {
+    // Lighting toggles apply immediately (and may also be changed live in the Shaders menu)
+    if (p.first == "pathTracedLighting" || p.first == "newLighting")
+      continue;
     configuration->set(p.first, p.second);
   }
 }

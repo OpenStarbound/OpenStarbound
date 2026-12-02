@@ -47,7 +47,7 @@
       "friendlyName" : "Path-Traced GI",
       "bannerName" : "Path-Traced Spectral GI",
       "enabledDefault" : true,
-      "configKey" : "newLighting",
+      "configKey" : "pathTracedLighting",
       "parameters" : {
         "ptRayCount" : {
           "label" : "Bounce Rays",

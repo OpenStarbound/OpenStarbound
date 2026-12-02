@@ -581,7 +581,7 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
   renderData.tileMinPosition = tileRange.min();
 
   auto particleLightSources = m_particles->lightSources();
-  bool fancyLighting = Root::singleton().configuration()->get("newLighting").optBool().value(true);
+  bool fancyLighting = Root::singleton().configuration()->get("pathTracedLighting").optBool().value(true);
 
   // Extract world-space optical material grids and dynamic light buffer for the GPU shader engine
   {
@@ -2821,7 +2821,7 @@ void WorldClient::lightingCalc() {
   List<std::pair<Vec2F, Vec3F>> particleLights = std::move(m_pendingParticleLights);
   auto& root = Root::singleton();
   auto configuration = root.configuration();
-  bool newLighting = configuration->get("newLighting").optBool().value(true);
+  bool newLighting = configuration->get("newLighting").optBool().value(false);
   bool monochrome = configuration->get("monochromeLighting").toBool();
   m_lightingCalculator.setParameters(root.assets()->json("/lighting.config:lighting").set("pointAdditive", newLighting));
   m_lightingCalculator.setMonochrome(monochrome);

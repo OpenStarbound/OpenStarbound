@@ -58,8 +58,8 @@ function patch(config)
   -- Create anti-aliasing toggle
   shift(clone(layout, "multiTextureLabel", "antiAliasingLabel"), 98).value = "SUPER-SAMPLED AA"
   shift(clone(layout, "multiTextureCheckbox", "antiAliasingCheckbox"), 99)
-  -- Create path-traced lighting toggle (replaces legacy OSB newLighting)
-  shift(clone(layout, "multiTextureLabel", "newLightingLabel"), 0, -11).value = "PATH-TRACED LIGHT"
+  -- Create new lighting toggle (OpenStarbound point-additive CPU lighting, off by default)
+  shift(clone(layout, "multiTextureLabel", "newLightingLabel"), 0, -11).value = "NEW LIGHTING"
   shift(clone(layout, "multiTextureCheckbox", "newLightingCheckbox"), 0, -11)
   -- Create hardware cursor toggle
   shift(clone(layout, "multiTextureLabel", "hardwareCursorLabel"), 98, -11).value = "HARDWARE CURSOR"
@@ -67,6 +67,9 @@ function patch(config)
   -- Create HDR toggle
   shift(clone(layout, "multiTextureLabel", "hdrLabel"), 0, -22).value = "HDR"
   shift(clone(layout, "multiTextureCheckbox", "hdrCheckbox"), 0, -22)
+  -- Create path-traced lighting toggle
+  shift(clone(layout, "multiTextureLabel", "pathTracedLightingLabel"), 98, -22).value = "PATH-TRACED LIGHT"
+  shift(clone(layout, "multiTextureCheckbox", "pathTracedLightingCheckbox"), 99, -22)
   
   -- Create shader menu button
   shift(moveto(clone(layout, "accept", "showShadersMenu"), layout.interfaceScaleSlider), 112, -2).caption = "Shaders"

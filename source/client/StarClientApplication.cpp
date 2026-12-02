@@ -687,7 +687,7 @@ void ClientApplication::reloadShaders() {
 }
 
 bool ClientApplication::isFancyLightingEnabled() const {
-  return m_root->configuration()->get("newLighting").optBool().value(true);
+  return m_root->configuration()->get("pathTracedLighting").optBool().value(true);
 }
 
 void ClientApplication::setPostProcessLayerPasses(String const& layer, unsigned const& passes) {
@@ -697,8 +697,11 @@ void ClientApplication::setPostProcessLayerPasses(String const& layer, unsigned 
 void ClientApplication::setPostProcessGroupEnabled(String const& group, bool const& enabled, Maybe<bool> const& save) {
   auto& g = m_postProcessGroups.get(group);
   g.enabled = enabled;
-  if (g.configKey)
+  if (g.configKey) {
     m_root->configuration()->set(*g.configKey, enabled);
+    if (enabled && *g.configKey == "pathTracedLighting")
+      m_root->configuration()->set("newLighting", false);
+  }
   if (save && save.value())
     m_root->configuration()->setPath(strf("{}.{}.enabled", postProcessGroupsRoot, group), enabled);
 }

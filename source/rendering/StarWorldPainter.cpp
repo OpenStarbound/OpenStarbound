@@ -55,7 +55,7 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
 
   m_assets = Root::singleton().assets();
   auto configuration = Root::singleton().configuration();
-  bool fancyLighting = configuration->get("newLighting").optBool().value(true);
+  bool fancyLighting = configuration->get("pathTracedLighting").optBool().value(true);
   bool monochromeLighting = configuration->get("monochromeLighting").optBool().value(false);
 
   // Sync built-in world-space uniforms and world data textures for all shaders

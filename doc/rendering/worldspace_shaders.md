@@ -179,7 +179,7 @@ Mods can customize how light penetrates, tints, and bounces off any block or liq
 
 ## 6. Built-in Path-Traced Spectral GI Pipeline
 
-Replaces legacy `"NEW LIGHTING"` (`newLighting` / `fancyLighting` group) with a multi-stage GPU pipeline:
+Controlled by `"pathTracedLighting"` (default `true`, synced with **Graphics → PATH-TRACED LIGHT** and **Shaders → Path-Traced GI**), coexisting cleanly alongside OpenStarbound's `"NEW LIGHTING"` (`"newLighting"`, default `false`) and vanilla classic lighting (both disabled):
 1. **`lighting` stage**: `pt_direct` (tile-grid infinite-bounce GI cache) → `pt_trace` (1/3-res Beer-Lambert spectral path tracer with window diffusion & sloped geometry) → `pt_temporal` (world-space reprojection & YCoCg variance clamp) → `pt_denoise` (edge-preserving cross-bilateral filter).
 2. **`preWorld` stage**: `sky_atmo` (Rayleigh/Mie sunset & sunrise scattering, daytime HDR sky glow, and Moon halo locked onto Starbound's real orbiters).
 3. **`postParallax` stage**: `bg_depth` (depth-of-field blur strictly on distant parallax & sky layers, keeping background props & wall tiles pixel-crisp).
