@@ -38,6 +38,7 @@ uniform vec2 tileGridOrigin;
 uniform vec2 tileGridSize;
 uniform vec2 tileGridOriginDelta;
 uniform int lightCount;
+uniform vec2 lightGridSize;
 uniform bool fancyLightingEnabled;
 uniform bool monochromeLighting;
 uniform bool worldFullbright;
@@ -50,6 +51,7 @@ uniform sampler2D worldTileBackground;
 uniform sampler2D worldTileEmission;
 uniform sampler2D worldTileShape;
 uniform sampler2D worldLights;
+uniform sampler2D worldLightGrid;
 
 // --- Coordinate Conversion Helpers ---
 
@@ -208,6 +210,7 @@ struct WorldLight {
   float pointBeam;
   float beamAmbience;
   float emitterRadius;
+  vec2 areaHalf;       // Half-extents of coalesced same-color area light (0 for single lights)
 };
 
 WorldLight fetchWorldLight(int idx) {
@@ -225,7 +228,37 @@ WorldLight fetchWorldLight(int idx) {
   l.pointBeam = r2.z;
   l.beamAmbience = r2.w;
   l.emitterRadius = max(r3.x, 0.05);
+  l.areaHalf = max(r3.zw, vec2(0.0));
   return l;
+}
+
+// Resolve closest emission point and linear center-to-edge weight across a merged area-light group
+void resolveAreaLightTarget(WorldLight l, vec2 gridPos, out vec2 targetPos, out float areaEdgeWeight) {
+  if (l.areaHalf.x <= 0.001 && l.areaHalf.y <= 0.001) {
+    targetPos = l.gridPos;
+    areaEdgeWeight = 1.0;
+    return;
+  }
+  targetPos = clamp(gridPos, l.gridPos - l.areaHalf, l.gridPos + l.areaHalf);
+  vec2 normOff = abs(targetPos - l.gridPos) / max(l.areaHalf, vec2(0.001));
+  float edgeFrac = clamp(max(normOff.x, normOff.y), 0.0, 1.0);
+  areaEdgeWeight = mix(1.0, 0.80, edgeFrac);
+}
+
+// Fetch the top 8 light indices binned into the 8x8 tile cluster containing gridPos
+void fetchClusterLights(vec2 gridPos, out int indices[8]) {
+  ivec2 gSize = max(ivec2(1), ivec2(lightGridSize + vec2(0.5)));
+  ivec2 c = clamp(ivec2(floor(gridPos * 0.125)), ivec2(0), gSize - ivec2(1));
+  vec4 a = texelFetch(worldLightGrid, ivec2(c.x * 2,     c.y), 0);
+  vec4 b = texelFetch(worldLightGrid, ivec2(c.x * 2 + 1, c.y), 0);
+  indices[0] = int(floor(a.x + 0.5));
+  indices[1] = int(floor(a.y + 0.5));
+  indices[2] = int(floor(a.z + 0.5));
+  indices[3] = int(floor(a.w + 0.5));
+  indices[4] = int(floor(b.x + 0.5));
+  indices[5] = int(floor(b.y + 0.5));
+  indices[6] = int(floor(b.z + 0.5));
+  indices[7] = int(floor(b.w + 0.5));
 }
 
 // --- Noise, Hash & Color Space Utilities ---

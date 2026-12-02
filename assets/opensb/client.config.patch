@@ -184,6 +184,13 @@
           "delta" : 0.05,
           "default" : 1.10,
           "effects" : ["world", "sky_atmo", "pt_post"]
+        },
+        "ptSimplifiedLighting" : {
+          "label" : "Simplified Lighting",
+          "type" : "select",
+          "values" : ["Off", "On"],
+          "default" : 1,
+          "effects" : ["pt_direct", "pt_trace"]
         }
       }
     }

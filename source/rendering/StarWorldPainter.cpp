@@ -108,6 +108,7 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
     m_renderer->setGlobalEffectParameter("tileGridSize", Vec2F(sd.tileGridSize));
     m_renderer->setGlobalEffectParameter("tileGridOriginDelta", tileGridOriginDelta);
     m_renderer->setGlobalEffectParameter("lightCount", (int)sd.lightCount);
+    m_renderer->setGlobalEffectParameter("lightGridSize", Vec2F(sd.lightGridSize));
 
     m_renderer->setTileGridSize(sd.tileGridSize);
     m_renderer->setTexture("worldTileOptical", sd.tileOptical);
@@ -119,6 +120,7 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
     if (sd.hasTilePreview)
       m_renderer->setTexture("worldTilePreview", sd.tilePreview);
     m_renderer->setTexture("worldLights", sd.lightData);
+    m_renderer->setTexture("worldLightGrid", sd.lightGrid);
   } else {
     m_renderer->setGlobalEffectParameter("hasTilePreview", false);
   }

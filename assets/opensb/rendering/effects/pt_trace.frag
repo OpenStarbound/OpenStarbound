@@ -12,6 +12,7 @@ uniform float ptPenetrationScale;
 uniform float ptTranslucencyGlow;
 uniform float ptSoftShadowScale;
 uniform float ptWindowDiffusion;
+uniform int ptSimplifiedLighting;
 
 in vec2 fragmentUv;
 in vec2 fragmentWorldPosition;
@@ -45,49 +46,101 @@ void main() {
   float halton4 = (cyclicFrame == 0) ? 0.125 : ((cyclicFrame == 1) ? 0.625 : ((cyclicFrame == 2) ? 0.375 : 0.875));
 
   // =========================================================================
-  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Deterministic Soft Penumbra + Spectral Beer-Lambert)
+  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Tiled Top-8 Area Lights + Adaptive Penumbra)
   // =========================================================================
   vec3 directLight = vec3(0.0);
   vec3 particleLight = vec3(0.0);
   int count = min(lightCount, 128);
 
-  for (int i = 0; i < count; ++i) {
-    WorldLight l = fetchWorldLight(i);
-    vec2 toLight = l.gridPos - gridPos;
-    float distSq = dot(toLight, toLight);
-    if (distSq >= l.radius * l.radius)
-      continue;
+  if (ptSimplifiedLighting != 0 && count > 0) {
+    int clusterIdx[8];
+    fetchClusterLights(gridPos, clusterIdx);
+    for (int slot = 0; slot < 8; ++slot) {
+      int idx = clusterIdx[slot];
+      if (idx < 0 || idx >= count)
+        break;
 
-    float dist = sqrt(distSq);
-    float atten = computeLightAttenuation(l, toLight, dist, distSq);
-    if (atten * l.intensity < 0.0035)
-      continue;
+      WorldLight l = fetchWorldLight(idx);
+      vec2 targetPos;
+      float areaW;
+      resolveAreaLightTarget(l, gridPos, targetPos, areaW);
+      vec2 toLight = targetPos - gridPos;
+      float distSq = dot(toLight, toLight);
+      if (distSq >= l.radius * l.radius)
+        continue;
 
-    vec3 trans;
-    if (l.flags < 2.5 && ptSoftShadowScale > 0.05 && dist > 0.45) {
-      // Deterministic 2-tap symmetric penumbra pair across the emitter disk -> silky soft shadows with ZERO flicker!
-      vec2 lightDir = toLight / max(dist, 1e-4);
-      vec2 perpDir = vec2(-lightDir.y, lightDir.x);
-      float penRad = min(l.emitterRadius * 0.55 * ptSoftShadowScale, dist * 0.35);
-      vec3 tA = traceSpectralTransmittance(gridPos, l.gridPos + perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
-      vec3 tB = traceSpectralTransmittance(gridPos, l.gridPos - perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
-      trans = 0.5 * (tA + tB);
-    } else {
-      trans = traceSpectralTransmittance(gridPos, l.gridPos, ptSpectralDispersion, ptPenetrationScale, 32);
+      float dist = sqrt(distSq);
+      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW;
+      if (atten * l.intensity < 0.0035)
+        continue;
+
+      int steps = min(30, int(ceil(dist)) + 3);
+      vec3 trans;
+      // 2-tap symmetric penumbra on the 3 dominant lights per cluster; fast 1-tap DDA on secondary lights
+      if (slot < 3 && l.flags < 2.5 && ptSoftShadowScale > 0.05 && dist > 0.45) {
+        vec2 lightDir = toLight / max(dist, 1e-4);
+        vec2 perpDir = vec2(-lightDir.y, lightDir.x);
+        float penRad = min(l.emitterRadius * 0.55 * ptSoftShadowScale, dist * 0.35);
+        vec3 tA = traceSpectralTransmittance(gridPos, targetPos + perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, steps);
+        vec3 tB = traceSpectralTransmittance(gridPos, targetPos - perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, steps);
+        trans = 0.5 * (tA + tB);
+      } else {
+        trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, steps);
+      }
+
+      float ndl = 1.0;
+      if (inSolid && dist > 0.05) {
+        vec2 lightDir = toLight / dist;
+        ndl = mix(0.80, 1.12, clamp(dot(surfNormal, lightDir) * 0.5 + 0.5, 0.0, 1.0));
+      }
+
+      vec3 contrib = l.color * (atten * ndl) * trans;
+      if (l.flags > 2.5) {
+        particleLight = max(particleLight, contrib) + min(particleLight, contrib) * 0.25;
+      } else {
+        directLight += contrib;
+      }
     }
+  } else {
+    for (int i = 0; i < count; ++i) {
+      WorldLight l = fetchWorldLight(i);
+      vec2 targetPos;
+      float areaW;
+      resolveAreaLightTarget(l, gridPos, targetPos, areaW);
+      vec2 toLight = targetPos - gridPos;
+      float distSq = dot(toLight, toLight);
+      if (distSq >= l.radius * l.radius)
+        continue;
 
-    float ndl = 1.0;
-    if (inSolid && dist > 0.05) {
-      vec2 lightDir = toLight / dist;
-      ndl = mix(0.80, 1.12, clamp(dot(surfNormal, lightDir) * 0.5 + 0.5, 0.0, 1.0));
-    }
+      float dist = sqrt(distSq);
+      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW;
+      if (atten * l.intensity < 0.0035)
+        continue;
 
-    vec3 contrib = l.color * (atten * ndl) * trans;
-    if (l.flags > 2.5) {
-      // Soft non-stacking cap for particle/projectile lights (stylish without blinding!)
-      particleLight = max(particleLight, contrib) + min(particleLight, contrib) * 0.25;
-    } else {
-      directLight += contrib;
+      vec3 trans;
+      if (l.flags < 2.5 && ptSoftShadowScale > 0.05 && dist > 0.45) {
+        vec2 lightDir = toLight / max(dist, 1e-4);
+        vec2 perpDir = vec2(-lightDir.y, lightDir.x);
+        float penRad = min(l.emitterRadius * 0.55 * ptSoftShadowScale, dist * 0.35);
+        vec3 tA = traceSpectralTransmittance(gridPos, targetPos + perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
+        vec3 tB = traceSpectralTransmittance(gridPos, targetPos - perpDir * penRad, ptSpectralDispersion, ptPenetrationScale, 32);
+        trans = 0.5 * (tA + tB);
+      } else {
+        trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, 32);
+      }
+
+      float ndl = 1.0;
+      if (inSolid && dist > 0.05) {
+        vec2 lightDir = toLight / dist;
+        ndl = mix(0.80, 1.12, clamp(dot(surfNormal, lightDir) * 0.5 + 0.5, 0.0, 1.0));
+      }
+
+      vec3 contrib = l.color * (atten * ndl) * trans;
+      if (l.flags > 2.5) {
+        particleLight = max(particleLight, contrib) + min(particleLight, contrib) * 0.25;
+      } else {
+        directLight += contrib;
+      }
     }
   }
   directLight += particleLight;

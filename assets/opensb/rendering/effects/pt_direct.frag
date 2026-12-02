@@ -8,6 +8,7 @@ uniform vec2 prevDirectSize;
 uniform float ptSpectralDispersion;
 uniform float ptPenetrationScale;
 uniform float ptBounceIntensity;
+uniform int ptSimplifiedLighting;
 
 in vec2 fragmentUv;
 in vec2 fragmentWorldPosition;
@@ -34,26 +35,61 @@ void main() {
   vec3 particleAccum = vec3(0.0);
   int count = min(lightCount, 128);
 
-  for (int i = 0; i < count; ++i) {
-    WorldLight l = fetchWorldLight(i);
-    vec2 toLight = l.gridPos - gridPos;
-    float distSq = dot(toLight, toLight);
-    if (distSq >= l.radius * l.radius)
-      continue;
+  if (ptSimplifiedLighting != 0 && count > 0) {
+    int clusterIdx[8];
+    fetchClusterLights(gridPos, clusterIdx);
+    for (int slot = 0; slot < 8; ++slot) {
+      int idx = clusterIdx[slot];
+      if (idx < 0 || idx >= count)
+        break;
+      WorldLight l = fetchWorldLight(idx);
+      vec2 targetPos;
+      float areaW;
+      resolveAreaLightTarget(l, gridPos, targetPos, areaW);
+      vec2 toLight = targetPos - gridPos;
+      float distSq = dot(toLight, toLight);
+      if (distSq >= l.radius * l.radius)
+        continue;
 
-    float dist = sqrt(distSq);
-    float atten = computeLightAttenuation(l, toLight, dist, distSq);
-    if (atten * l.intensity < 0.003)
-      continue;
+      float dist = sqrt(distSq);
+      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW;
+      if (atten * l.intensity < 0.003)
+        continue;
 
-    vec3 trans = traceSpectralTransmittance(gridPos, l.gridPos, ptSpectralDispersion, ptPenetrationScale, 36);
-    vec3 contrib = l.color * atten * trans;
+      int steps = min(30, int(ceil(dist)) + 3);
+      vec3 trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, steps);
+      vec3 contrib = l.color * atten * trans;
 
-    if (l.flags > 2.5) {
-      // Soft non-explosive accumulation for stacked particle/projectile lights
-      particleAccum = max(particleAccum, contrib) + min(particleAccum, contrib) * 0.25;
-    } else {
-      direct += contrib;
+      if (l.flags > 2.5) {
+        particleAccum = max(particleAccum, contrib) + min(particleAccum, contrib) * 0.25;
+      } else {
+        direct += contrib;
+      }
+    }
+  } else {
+    for (int i = 0; i < count; ++i) {
+      WorldLight l = fetchWorldLight(i);
+      vec2 targetPos;
+      float areaW;
+      resolveAreaLightTarget(l, gridPos, targetPos, areaW);
+      vec2 toLight = targetPos - gridPos;
+      float distSq = dot(toLight, toLight);
+      if (distSq >= l.radius * l.radius)
+        continue;
+
+      float dist = sqrt(distSq);
+      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW;
+      if (atten * l.intensity < 0.003)
+        continue;
+
+      vec3 trans = traceSpectralTransmittance(gridPos, targetPos, ptSpectralDispersion, ptPenetrationScale, 36);
+      vec3 contrib = l.color * atten * trans;
+
+      if (l.flags > 2.5) {
+        particleAccum = max(particleAccum, contrib) + min(particleAccum, contrib) * 0.25;
+      } else {
+        direct += contrib;
+      }
     }
   }
   direct += particleAccum;

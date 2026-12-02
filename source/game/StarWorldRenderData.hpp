@@ -31,6 +31,8 @@ struct WorldShaderData {
   bool hasTilePreview = false;
   Image lightData = Image(PixelFormat::RGBA_F);
   uint32_t lightCount = 0;
+  Image lightGrid = Image(PixelFormat::RGBA_F);
+  Vec2U lightGridSize = Vec2U(1, 1);
 
   float worldTime = 0.0f;
   float timeOfDay = 0.0f;

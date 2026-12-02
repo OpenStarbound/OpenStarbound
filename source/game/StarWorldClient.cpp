@@ -738,6 +738,15 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
     });
 
     // Pack dynamic world light sources (entities + particles) in grid-relative coordinates
+    bool simplifiedLighting = true;
+    auto simpCfg = Root::singleton().configuration()->getPath("postProcessGroups.fancyLighting.parameters.ptSimplifiedLighting");
+    if (!simpCfg.isNull()) {
+      if (simpCfg.isType(Json::Type::Bool))
+        simplifiedLighting = simpCfg.toBool();
+      else if (simpCfg.isType(Json::Type::Int) || simpCfg.isType(Json::Type::Float))
+        simplifiedLighting = simpCfg.toFloat() > 0.5f;
+    }
+
     struct PackedGpuLight {
       Vec2F gridPos;
       float radius;
@@ -748,12 +757,13 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       float pointBeam;
       float beamAmbience;
       float emitterRadius;
+      Vec2F areaHalf;
       float priority;
     };
 
     Vec2F gridCenter((float)gridW * 0.5f, (float)gridH * 0.5f);
-    List<PackedGpuLight> gpuLights;
-    gpuLights.reserve(renderLightSources.size() + particleLightSources.size());
+    List<PackedGpuLight> rawLights;
+    rawLights.reserve(renderLightSources.size());
 
     auto resolveGridPos = [&](Vec2F const& pos) -> Vec2F {
       float xFloor = floor(pos[0]);
@@ -761,39 +771,184 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       return Vec2F(xOffset, pos[1] - (float)gridOrigin[1]);
     };
 
+    auto spillLightToEmission = [&](Vec2F const& gp, Vec3F const& col, float scale) {
+      int gx = (int)floor(gp[0]);
+      int gy = (int)floor(gp[1]);
+      if (gx < 0 || gx >= (int)gridW || gy < 0 || gy >= (int)gridH)
+        return;
+      size_t idx = ((size_t)gy * gridW + (size_t)gx) * 4;
+      Vec3F add = vmin(col * scale, Vec3F::filled(1.5f));
+      emissionData[idx + 0] = min(emissionData[idx + 0] + add[0], 3.0f);
+      emissionData[idx + 1] = min(emissionData[idx + 1] + add[1], 3.0f);
+      emissionData[idx + 2] = min(emissionData[idx + 2] + add[2], 3.0f);
+    };
+
     for (auto const& light : renderLightSources) {
       float maxI = max(light.color[0], max(light.color[1], light.color[2]));
       if (maxI <= 0.004f)
         continue;
       Vec2F gp = resolveGridPos(light.position);
-      float baseRange = (light.type == LightType::Point) ? 38.0f
-          : (light.type == LightType::PointAsSpread ? 34.0f : 30.0f);
-      float radius = clamp(maxI * baseRange, 6.0f, 48.0f);
+      float baseRange;
+      float maxRange;
+      if (simplifiedLighting) {
+        baseRange = (light.type == LightType::Point) ? 28.0f
+            : (light.type == LightType::PointAsSpread ? 24.0f : 22.0f);
+        maxRange = 36.0f;
+      } else {
+        baseRange = (light.type == LightType::Point) ? 38.0f
+            : (light.type == LightType::PointAsSpread ? 34.0f : 30.0f);
+        maxRange = 48.0f;
+      }
+      float radius = clamp(maxI * baseRange, 6.0f, maxRange);
       if (gp[0] < -radius || gp[0] > (float)gridW + radius || gp[1] < -radius || gp[1] > (float)gridH + radius)
         continue;
       Vec2F beamDir = Vec2F(1.0f, 0.0f).rotate(light.beamAngle);
       float emitterRadius = (light.type == LightType::Point && light.pointBeam > 0.25f) ? 0.22f
           : (light.type == LightType::Point ? 0.34f : 0.48f);
       float distSq = (gp - gridCenter).magnitudeSquared();
-      float priority = (maxI * radius) / (1.0f + distSq * 0.0025f);
-      gpuLights.append(PackedGpuLight{
+      float beamBoost = (light.pointBeam > 0.25f) ? 2.5f : 1.0f;
+      float priority = (maxI * radius * beamBoost) / (1.0f + distSq * 0.0025f);
+      rawLights.append(PackedGpuLight{
           gp, radius, (float)(uint8_t)light.type,
           light.color, maxI,
           beamDir, light.pointBeam, light.beamAmbience,
-          emitterRadius, priority
+          emitterRadius, Vec2F(0.0f, 0.0f), priority
         });
+    }
+
+    List<PackedGpuLight> gpuLights;
+    gpuLights.reserve(rawLights.size() + 16);
+
+    if (simplifiedLighting && rawLights.size() > 1) {
+      // Coalesce touching/nearby lights of >= 95% similar color into extended area lights
+      // with smooth center-to-edge coverage (never merging directional spotlights or across solid walls!)
+      float mergeDist = (rawLights.size() > 45) ? 2.85f : 2.15f;
+      float mergeDistSq = mergeDist * mergeDist;
+      constexpr float MaxClusterSpan = 10.0f;
+
+      auto colorsSimilar95 = [](Vec3F const& a, float ia, Vec3F const& b, float ib) -> bool {
+        float minI = min(ia, ib);
+        float maxI = max(ia, ib);
+        if (maxI <= 1e-4f || (minI / maxI) < 0.45f)
+          return false;
+        float lenA = a.magnitude();
+        float lenB = b.magnitude();
+        if (lenA <= 1e-4f || lenB <= 1e-4f)
+          return false;
+        float cosSim = (a * b) / (lenA * lenB);
+        return cosSim >= 0.95f;
+      };
+
+      auto wallBetween = [&](Vec2F const& p1, Vec2F const& p2) -> bool {
+        Vec2F mid = (p1 + p2) * 0.5f;
+        int wx = m_geometry.xwrap(gridOrigin[0] + (int)floor(mid[0]));
+        int wy = gridOrigin[1] + (int)floor(mid[1]);
+        auto const& tile = m_tileArray->tile(Vec2I(wx, wy));
+        return !tile.foregroundLightTransparent;
+      };
+
+      struct AreaCluster {
+        Vec2F minPos;
+        Vec2F maxPos;
+        Vec2F lastPos;
+        Vec3F sumColor;
+        Vec3F refColor;
+        float refIntensity;
+        float maxRadius;
+        float flags;
+        float maxPriority;
+        int count;
+        List<Vec2F> memberPositions;
+      };
+
+      List<AreaCluster> clusters;
+      clusters.reserve(rawLights.size());
+
+      for (auto const& l : rawLights) {
+        // Keep directional beams/flashlights exact and unmerged
+        if (l.pointBeam > 0.10f) {
+          gpuLights.append(l);
+          continue;
+        }
+
+        bool merged = false;
+        for (auto& c : clusters) {
+          if (!colorsSimilar95(c.refColor, c.refIntensity, l.color, l.intensity))
+            continue;
+
+          // Check bounding box span limit before checking members
+          Vec2F newMin = vmin(c.minPos, l.gridPos);
+          Vec2F newMax = vmax(c.maxPos, l.gridPos);
+          if ((newMax[0] - newMin[0]) > MaxClusterSpan || (newMax[1] - newMin[1]) > MaxClusterSpan)
+            continue;
+
+          // Must be within mergeDist of at least one member in the cluster & no opaque wall between them
+          bool nearMember = false;
+          for (auto const& mp : c.memberPositions) {
+            if ((l.gridPos - mp).magnitudeSquared() <= mergeDistSq && !wallBetween(mp, l.gridPos)) {
+              nearMember = true;
+              break;
+            }
+          }
+          if (!nearMember)
+            continue;
+
+          c.minPos = newMin;
+          c.maxPos = newMax;
+          c.lastPos = l.gridPos;
+          c.sumColor += l.color;
+          c.maxRadius = max(c.maxRadius, l.radius);
+          c.maxPriority = max(c.maxPriority, l.priority);
+          c.count += 1;
+          c.memberPositions.append(l.gridPos);
+          merged = true;
+          break;
+        }
+
+        if (!merged) {
+          AreaCluster nc{l.gridPos, l.gridPos, l.gridPos, l.color, l.color, l.intensity, l.radius, l.flags, l.priority, 1, {l.gridPos}};
+          clusters.append(std::move(nc));
+        }
+      }
+
+      for (auto const& c : clusters) {
+        Vec2F center = (c.minPos + c.maxPos) * 0.5f;
+        Vec2F areaHalf = (c.maxPos - c.minPos) * 0.5f;
+        Vec3F avgColor = c.sumColor / (float)c.count;
+        // Softly accumulate group power while averaging color so dense lamp rows glow richly without whiteout
+        float groupBoost = (c.count > 1) ? (1.0f + 0.22f * logf((float)c.count)) : 1.0f;
+        Vec3F finalColor = avgColor * groupBoost;
+        float finalI = max(finalColor[0], max(finalColor[1], finalColor[2]));
+        float maxHalf = max(areaHalf[0], areaHalf[1]);
+        float radius = clamp(c.maxRadius + 0.35f * maxHalf, 6.0f, 38.0f);
+        float emitterRadius = (c.count > 1)
+            ? clamp(0.45f + 0.28f * maxHalf, 0.35f, 1.35f)
+            : (c.flags == 1.0f ? 0.34f : 0.48f);
+        float distSq = (center - gridCenter).magnitudeSquared();
+        float priority = max(c.maxPriority, (finalI * radius) / (1.0f + distSq * 0.0025f)) * (1.0f + 0.08f * min(c.count, 8));
+        gpuLights.append(PackedGpuLight{
+            center, radius, c.flags,
+            finalColor, finalI,
+            Vec2F(1.0f, 0.0f), 0.0f, 1.0f,
+            emitterRadius, areaHalf, priority
+          });
+      }
+    } else {
+      gpuLights = std::move(rawLights);
     }
 
     // Cluster nearby particle/projectile lights so dense trails don't stack blinding additive energy or bloat GPU loops
     struct ParticleCluster {
       Vec2F posSum;
+      Vec2F minPos;
+      Vec2F maxPos;
       float weightSum;
       Vec3F maxColor;
       Vec3F sumColor;
       int count;
     };
     List<ParticleCluster> particleClusters;
-    constexpr float ClusterDistSq = 2.25f; // 1.5 tiles merge radius
+    float pClusterDistSq = simplifiedLighting ? 4.0f : 2.25f;
 
     for (auto const& pl : particleLightSources) {
       float maxI = max(pl.second[0], max(pl.second[1], pl.second[2]));
@@ -806,8 +961,10 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       bool merged = false;
       for (auto& c : particleClusters) {
         Vec2F center = c.posSum / c.weightSum;
-        if ((gp - center).magnitudeSquared() <= ClusterDistSq) {
+        if ((gp - center).magnitudeSquared() <= pClusterDistSq) {
           c.posSum += gp * maxI;
+          c.minPos = vmin(c.minPos, gp);
+          c.maxPos = vmax(c.maxPos, gp);
           c.weightSum += maxI;
           c.maxColor = vmax(c.maxColor, pl.second);
           c.sumColor += pl.second;
@@ -817,12 +974,13 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
         }
       }
       if (!merged) {
-        particleClusters.append(ParticleCluster{gp * maxI, maxI, pl.second, pl.second, 1});
+        particleClusters.append(ParticleCluster{gp * maxI, gp, gp, maxI, pl.second, pl.second, 1});
       }
     }
 
     for (auto const& c : particleClusters) {
       Vec2F gp = c.posSum / c.weightSum;
+      Vec2F areaHalf = simplifiedLighting ? vmin((c.maxPos - c.minPos) * 0.5f, Vec2F::filled(2.5f)) : Vec2F(0.0f, 0.0f);
       // Soft logarithmic boost for multi-particle trails instead of raw additive explosion
       float extraBoost = 1.0f + 0.16f * logf((float)c.count);
       Vec3F col = c.maxColor * extraBoost;
@@ -836,7 +994,7 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
           gp, radius, 3.0f,
           col, maxI,
           Vec2F(1.0f, 0.0f), 0.0f, 1.0f,
-          0.36f, priority
+          0.36f, areaHalf, priority
         });
     }
 
@@ -844,7 +1002,91 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
     if (gpuLights.size() > MaxActiveGpuLights) {
       std::partial_sort(gpuLights.begin(), gpuLights.begin() + MaxActiveGpuLights, gpuLights.end(),
           [](PackedGpuLight const& a, PackedGpuLight const& b) { return a.priority > b.priority; });
+      if (simplifiedLighting) {
+        for (size_t i = MaxActiveGpuLights; i < gpuLights.size(); ++i)
+          spillLightToEmission(gpuLights[i].gridPos, gpuLights[i].color, 0.55f);
+      }
       gpuLights.resize(MaxActiveGpuLights);
+    }
+
+    // Build 8x8-tile coarse light cluster grid (top 8 lights per cluster + emission spillover for any excess!)
+    if (simplifiedLighting) {
+      constexpr unsigned ClusterTiles = 8;
+      unsigned clusterW = max<unsigned>(1, (gridW + ClusterTiles - 1) / ClusterTiles);
+      unsigned clusterH = max<unsigned>(1, (gridH + ClusterTiles - 1) / ClusterTiles);
+      sd.lightGridSize = Vec2U(clusterW, clusterH);
+      Vec2U lgTexSize(clusterW * 2, clusterH);
+      if (sd.lightGrid.size() != lgTexSize)
+        sd.lightGrid.reset(lgTexSize, PixelFormat::RGBA_F);
+      float* lgData = (float*)sd.lightGrid.data();
+
+      List<bool> usedInHomeCluster(gpuLights.size(), false);
+
+      for (unsigned cy = 0; cy < clusterH; ++cy) {
+        float boxMinY = (float)(cy * ClusterTiles);
+        float boxMaxY = boxMinY + (float)ClusterTiles;
+        for (unsigned cx = 0; cx < clusterW; ++cx) {
+          float boxMinX = (float)(cx * ClusterTiles);
+          float boxMaxX = boxMinX + (float)ClusterTiles;
+
+          int topIdx[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+          float topScore[8] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+          int topCount = 0;
+
+          for (size_t i = 0; i < gpuLights.size(); ++i) {
+            auto const& l = gpuLights[i];
+            // Distance between cluster 8x8 AABB and light's extended area AABB
+            float lMinX = l.gridPos[0] - l.areaHalf[0];
+            float lMaxX = l.gridPos[0] + l.areaHalf[0];
+            float lMinY = l.gridPos[1] - l.areaHalf[1];
+            float lMaxY = l.gridPos[1] + l.areaHalf[1];
+
+            float dx = max(0.0f, max(boxMinX - lMaxX, lMinX - boxMaxX));
+            float dy = max(0.0f, max(boxMinY - lMaxY, lMinY - boxMaxY));
+            float distSq = dx * dx + dy * dy;
+            if (distSq >= l.radius * l.radius)
+              continue;
+
+            float beamBoost = (l.pointBeam > 0.25f) ? 2.5f : 1.0f;
+            float particleScale = (l.flags > 2.5f) ? 0.72f : 1.0f;
+            float score = (l.intensity * beamBoost * particleScale) / (1.0f + distSq * 0.045f);
+
+            if (topCount < 8 || score > topScore[7]) {
+              int pos = (topCount < 8) ? topCount++ : 7;
+              while (pos > 0 && score > topScore[pos - 1]) {
+                topScore[pos] = topScore[pos - 1];
+                topIdx[pos] = topIdx[pos - 1];
+                --pos;
+              }
+              topScore[pos] = score;
+              topIdx[pos] = (int)i;
+            }
+          }
+
+          size_t base = ((size_t)cy * (clusterW * 2) + (size_t)(cx * 2)) * 4;
+          for (int k = 0; k < 8; ++k) {
+            lgData[base + k] = (float)topIdx[k];
+            if (topIdx[k] >= 0) {
+              auto const& l = gpuLights[topIdx[k]];
+              if (l.gridPos[0] >= boxMinX && l.gridPos[0] < boxMaxX && l.gridPos[1] >= boxMinY && l.gridPos[1] < boxMaxY)
+                usedInHomeCluster[topIdx[k]] = true;
+            }
+          }
+        }
+      }
+
+      // Any excess light crowded out of its own 8x8 cluster spills softly into tileEmission for zero-cost GI!
+      for (size_t i = 0; i < gpuLights.size(); ++i) {
+        if (!usedInHomeCluster[i])
+          spillLightToEmission(gpuLights[i].gridPos, gpuLights[i].color, 0.55f);
+      }
+    } else {
+      sd.lightGridSize = Vec2U(1, 1);
+      if (sd.lightGrid.size() != Vec2U(2, 1))
+        sd.lightGrid.reset(Vec2U(2, 1), PixelFormat::RGBA_F);
+      float* lgData = (float*)sd.lightGrid.data();
+      for (int k = 0; k < 8; ++k)
+        lgData[k] = -1.0f;
     }
 
     sd.lightCount = (uint32_t)gpuLights.size();
@@ -858,10 +1100,10 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       for (size_t i = 0; i < gpuLights.size(); ++i) {
         auto const& l = gpuLights[i];
         float* row = ldata + i * 16;
-        row[0] = l.gridPos[0];   row[1] = l.gridPos[1];   row[2] = l.radius;        row[3] = l.flags;
-        row[4] = l.color[0];     row[5] = l.color[1];     row[6] = l.color[2];      row[7] = l.intensity;
-        row[8] = l.beamDir[0];   row[9] = l.beamDir[1];   row[10] = l.pointBeam;    row[11] = l.beamAmbience;
-        row[12] = l.emitterRadius; row[13] = 1.0f;        row[14] = 0.0f;           row[15] = 0.0f;
+        row[0] = l.gridPos[0];     row[1] = l.gridPos[1];     row[2] = l.radius;        row[3] = l.flags;
+        row[4] = l.color[0];       row[5] = l.color[1];       row[6] = l.color[2];      row[7] = l.intensity;
+        row[8] = l.beamDir[0];     row[9] = l.beamDir[1];     row[10] = l.pointBeam;    row[11] = l.beamAmbience;
+        row[12] = l.emitterRadius; row[13] = 1.0f;            row[14] = l.areaHalf[0];  row[15] = l.areaHalf[1];
       }
     }
 
