@@ -245,20 +245,50 @@ void resolveAreaLightTarget(WorldLight l, vec2 gridPos, out vec2 targetPos, out 
   areaEdgeWeight = mix(1.0, 0.80, edgeFrac);
 }
 
-// Fetch the top 8 light indices binned into the 8x8 tile cluster containing gridPos
-void fetchClusterLights(vec2 gridPos, out int indices[8]) {
+void decodeClusterSlot(float rawVal, vec2 local, out int idx, out float fade) {
+  if (rawVal < -0.5) {
+    idx = -1;
+    fade = 0.0;
+    return;
+  }
+  int slotBits = int(floor(rawVal + 0.5));
+  idx = slotBits & 255;
+  int miss = (slotBits >> 8) & 255;
+  float f = 1.0;
+  if (miss != 0) {
+    if ((miss & 1) != 0) f *= smoothstep(0.0, 0.55, local.x);
+    if ((miss & 2) != 0) f *= smoothstep(1.0, 0.45, local.x);
+    if ((miss & 4) != 0) f *= smoothstep(0.0, 0.55, local.y);
+    if ((miss & 8) != 0) f *= smoothstep(1.0, 0.45, local.y);
+    if ((miss & 16)  != 0 && (miss & 5)  == 0) f *= 1.0 - smoothstep(0.45, 0.0, local.x) * smoothstep(0.45, 0.0, local.y);
+    if ((miss & 32)  != 0 && (miss & 6)  == 0) f *= 1.0 - smoothstep(0.55, 1.0, local.x) * smoothstep(0.45, 0.0, local.y);
+    if ((miss & 64)  != 0 && (miss & 9)  == 0) f *= 1.0 - smoothstep(0.45, 0.0, local.x) * smoothstep(0.55, 1.0, local.y);
+    if ((miss & 128) != 0 && (miss & 10) == 0) f *= 1.0 - smoothstep(0.55, 1.0, local.x) * smoothstep(0.55, 1.0, local.y);
+  }
+  fade = f;
+}
+
+// Fetch the top 12 light indices & seamless border-fade weights for the 8x8 tile cluster containing gridPos
+void fetchClusterLights(vec2 gridPos, out int indices[12], out float fades[12]) {
   ivec2 gSize = max(ivec2(1), ivec2(lightGridSize + vec2(0.5)));
-  ivec2 c = clamp(ivec2(floor(gridPos * 0.125)), ivec2(0), gSize - ivec2(1));
-  vec4 a = texelFetch(worldLightGrid, ivec2(c.x * 2,     c.y), 0);
-  vec4 b = texelFetch(worldLightGrid, ivec2(c.x * 2 + 1, c.y), 0);
-  indices[0] = int(floor(a.x + 0.5));
-  indices[1] = int(floor(a.y + 0.5));
-  indices[2] = int(floor(a.z + 0.5));
-  indices[3] = int(floor(a.w + 0.5));
-  indices[4] = int(floor(b.x + 0.5));
-  indices[5] = int(floor(b.y + 0.5));
-  indices[6] = int(floor(b.z + 0.5));
-  indices[7] = int(floor(b.w + 0.5));
+  vec2 scaled = gridPos * 0.125;
+  ivec2 c = clamp(ivec2(floor(scaled)), ivec2(0), gSize - ivec2(1));
+  vec2 local = clamp(scaled - vec2(c), vec2(0.0), vec2(1.0));
+  vec4 t0 = texelFetch(worldLightGrid, ivec2(c.x * 3,     c.y), 0);
+  vec4 t1 = texelFetch(worldLightGrid, ivec2(c.x * 3 + 1, c.y), 0);
+  vec4 t2 = texelFetch(worldLightGrid, ivec2(c.x * 3 + 2, c.y), 0);
+  decodeClusterSlot(t0.x, local, indices[0],  fades[0]);
+  decodeClusterSlot(t0.y, local, indices[1],  fades[1]);
+  decodeClusterSlot(t0.z, local, indices[2],  fades[2]);
+  decodeClusterSlot(t0.w, local, indices[3],  fades[3]);
+  decodeClusterSlot(t1.x, local, indices[4],  fades[4]);
+  decodeClusterSlot(t1.y, local, indices[5],  fades[5]);
+  decodeClusterSlot(t1.z, local, indices[6],  fades[6]);
+  decodeClusterSlot(t1.w, local, indices[7],  fades[7]);
+  decodeClusterSlot(t2.x, local, indices[8],  fades[8]);
+  decodeClusterSlot(t2.y, local, indices[9],  fades[9]);
+  decodeClusterSlot(t2.z, local, indices[10], fades[10]);
+  decodeClusterSlot(t2.w, local, indices[11], fades[11]);
 }
 
 // --- Noise, Hash & Color Space Utilities ---

@@ -116,10 +116,9 @@ Declared in `/rendering/opengl.config` and updated every frame:
   - `texelFetch(worldLights, ivec2(1, i), 0)`: `(color.r, color.g, color.b, maxIntensity)`
   - `texelFetch(worldLights, ivec2(2, i), 0)`: `(beamDir.x, beamDir.y, pointBeam, beamAmbience)`
   - `texelFetch(worldLights, ivec2(3, i), 0)`: `(emitterRadius, falloffPower, areaHalf.x, areaHalf.y)` (`areaHalf > 0` indicates a coalesced extended area emitter box centered at `gridPos`)
-- **`worldLightGrid`** (`RGBA32F`, `(lightGridSize.x * 2) x lightGridSize.y`):
-  - Coarse 8×8-tile spatial acceleration grid storing up to 8 dominant `worldLights` indices per cluster (`-1.0` sentinel for empty slots):
-  - `texelFetch(worldLightGrid, ivec2(cx * 2, cy), 0)`: light indices `0..3`
-  - `texelFetch(worldLightGrid, ivec2(cx * 2 + 1, cy), 0)`: light indices `4..7`
+- **`worldLightGrid`** (`RGBA32F`, `(lightGridSize.x * 3) x lightGridSize.y`):
+  - Coarse 8×8-tile spatial acceleration grid storing up to 12 dominant `worldLights` indices per cluster (`-1.0` sentinel for empty slots); bits `0..7` store the light index and bits `8..15` store an 8-neighbor missing mask (L, R, D, U, LL, LR, UL, UR) for seamless cluster-border fade-out:
+  - `texelFetch(worldLightGrid, ivec2(cx * 3 + 0..2, cy), 0)`: packed light slots `0..11`
 
 ---
 

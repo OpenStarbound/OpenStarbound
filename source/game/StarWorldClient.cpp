@@ -1037,17 +1037,19 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       gpuLights.resize(MaxActiveGpuLights);
     }
 
-    // Build 8x8-tile coarse light cluster grid (top 8 lights per cluster + emission spillover for any excess!)
+    // Build 8x8-tile coarse light cluster grid (top 12 lights per cluster + neighbor-missing border fade mask + emission spillover!)
     if (simplifiedLighting) {
       constexpr unsigned ClusterTiles = 8;
+      constexpr int ClusterLights = 12;
       unsigned clusterW = max<unsigned>(1, (gridW + ClusterTiles - 1) / ClusterTiles);
       unsigned clusterH = max<unsigned>(1, (gridH + ClusterTiles - 1) / ClusterTiles);
       sd.lightGridSize = Vec2U(clusterW, clusterH);
-      Vec2U lgTexSize(clusterW * 2, clusterH);
+      Vec2U lgTexSize(clusterW * 3, clusterH);
       if (sd.lightGrid.size() != lgTexSize)
         sd.lightGrid.reset(lgTexSize, PixelFormat::RGBA_F);
       float* lgData = (float*)sd.lightGrid.data();
 
+      List<int> clusterRaw((size_t)clusterW * (size_t)clusterH * ClusterLights, -1);
       List<bool> usedInHomeCluster(gpuLights.size(), false);
 
       for (unsigned cy = 0; cy < clusterH; ++cy) {
@@ -1057,8 +1059,12 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
           float boxMinX = (float)(cx * ClusterTiles);
           float boxMaxX = boxMinX + (float)ClusterTiles;
 
-          int topIdx[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
-          float topScore[8] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+          int topIdx[ClusterLights];
+          float topScore[ClusterLights];
+          for (int k = 0; k < ClusterLights; ++k) {
+            topIdx[k] = -1;
+            topScore[k] = -1.0f;
+          }
           int topCount = 0;
 
           for (size_t i = 0; i < gpuLights.size(); ++i) {
@@ -1075,12 +1081,16 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
             if (distSq >= l.radius * l.radius)
               continue;
 
+            // Rank by actual attenuated brightness entering this 8x8 cluster
+            float dist = sqrtf(distSq);
+            float normR = 1.0f - dist / max(l.radius, 0.001f);
+            float falloff = (normR * normR) / (1.0f + dist * 0.22f);
             float beamBoost = (l.pointBeam > 0.25f) ? 2.5f : 1.0f;
             float particleScale = (l.flags > 2.5f) ? 0.72f : 1.0f;
-            float score = (l.intensity * beamBoost * particleScale) / (1.0f + distSq * 0.045f);
+            float score = l.intensity * beamBoost * particleScale * falloff;
 
-            if (topCount < 8 || score > topScore[7]) {
-              int pos = (topCount < 8) ? topCount++ : 7;
+            if (topCount < ClusterLights || score > topScore[ClusterLights - 1]) {
+              int pos = (topCount < ClusterLights) ? topCount++ : (ClusterLights - 1);
               while (pos > 0 && score > topScore[pos - 1]) {
                 topScore[pos] = topScore[pos - 1];
                 topIdx[pos] = topIdx[pos - 1];
@@ -1091,14 +1101,54 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
             }
           }
 
-          size_t base = ((size_t)cy * (clusterW * 2) + (size_t)(cx * 2)) * 4;
-          for (int k = 0; k < 8; ++k) {
-            lgData[base + k] = (float)topIdx[k];
+          size_t rawBase = ((size_t)cy * clusterW + (size_t)cx) * ClusterLights;
+          for (int k = 0; k < ClusterLights; ++k) {
+            clusterRaw[rawBase + k] = topIdx[k];
             if (topIdx[k] >= 0) {
               auto const& l = gpuLights[topIdx[k]];
               if (l.gridPos[0] >= boxMinX && l.gridPos[0] < boxMaxX && l.gridPos[1] >= boxMinY && l.gridPos[1] < boxMaxY)
                 usedInHomeCluster[topIdx[k]] = true;
             }
+          }
+        }
+      }
+
+      // Encode each cluster slot with an 8-bit neighbor-missing mask (bits 8..15) so lights dropped
+      // in an adjacent cluster dissolve smoothly before the cluster boundary with zero hard seams.
+      auto clusterHasLight = [&](int ncx, int ncy, int targetIdx) -> bool {
+        if (ncx < 0 || ncx >= (int)clusterW || ncy < 0 || ncy >= (int)clusterH)
+          return true;
+        size_t nBase = ((size_t)ncy * clusterW + (size_t)ncx) * ClusterLights;
+        for (int k = 0; k < ClusterLights; ++k) {
+          int v = clusterRaw[nBase + k];
+          if (v < 0)
+            return false;
+          if (v == targetIdx)
+            return true;
+        }
+        return false;
+      };
+
+      for (unsigned cy = 0; cy < clusterH; ++cy) {
+        for (unsigned cx = 0; cx < clusterW; ++cx) {
+          size_t rawBase = ((size_t)cy * clusterW + (size_t)cx) * ClusterLights;
+          size_t outBase = ((size_t)cy * (clusterW * 3) + (size_t)(cx * 3)) * 4;
+          for (int k = 0; k < ClusterLights; ++k) {
+            int idx = clusterRaw[rawBase + k];
+            if (idx < 0) {
+              lgData[outBase + k] = -1.0f;
+              continue;
+            }
+            int miss = 0;
+            if (!clusterHasLight((int)cx - 1, (int)cy,     idx)) miss |= (1 << 0);
+            if (!clusterHasLight((int)cx + 1, (int)cy,     idx)) miss |= (1 << 1);
+            if (!clusterHasLight((int)cx,     (int)cy - 1, idx)) miss |= (1 << 2);
+            if (!clusterHasLight((int)cx,     (int)cy + 1, idx)) miss |= (1 << 3);
+            if (!clusterHasLight((int)cx - 1, (int)cy - 1, idx)) miss |= (1 << 4);
+            if (!clusterHasLight((int)cx + 1, (int)cy - 1, idx)) miss |= (1 << 5);
+            if (!clusterHasLight((int)cx - 1, (int)cy + 1, idx)) miss |= (1 << 6);
+            if (!clusterHasLight((int)cx + 1, (int)cy + 1, idx)) miss |= (1 << 7);
+            lgData[outBase + k] = (float)(idx | (miss << 8));
           }
         }
       }
@@ -1110,10 +1160,10 @@ void WorldClient::render(WorldRenderData& renderData, unsigned bufferTiles) {
       }
     } else {
       sd.lightGridSize = Vec2U(1, 1);
-      if (sd.lightGrid.size() != Vec2U(2, 1))
-        sd.lightGrid.reset(Vec2U(2, 1), PixelFormat::RGBA_F);
+      if (sd.lightGrid.size() != Vec2U(3, 1))
+        sd.lightGrid.reset(Vec2U(3, 1), PixelFormat::RGBA_F);
       float* lgData = (float*)sd.lightGrid.data();
-      for (int k = 0; k < 8; ++k)
+      for (int k = 0; k < 12; ++k)
         lgData[k] = -1.0f;
     }
 

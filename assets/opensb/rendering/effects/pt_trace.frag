@@ -46,19 +46,23 @@ void main() {
   float halton4 = (cyclicFrame == 0) ? 0.125 : ((cyclicFrame == 1) ? 0.625 : ((cyclicFrame == 2) ? 0.375 : 0.875));
 
   // =========================================================================
-  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Tiled Top-8 Area Lights + Adaptive Penumbra)
+  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS (Tiled Top-12 Area Lights + Seamless Border Fade)
   // =========================================================================
   vec3 directLight = vec3(0.0);
   vec3 particleLight = vec3(0.0);
   int count = min(lightCount, 128);
 
   if (ptSimplifiedLighting != 0 && count > 0) {
-    int clusterIdx[8];
-    fetchClusterLights(gridPos, clusterIdx);
-    for (int slot = 0; slot < 8; ++slot) {
+    int clusterIdx[12];
+    float clusterFade[12];
+    fetchClusterLights(gridPos, clusterIdx, clusterFade);
+    for (int slot = 0; slot < 12; ++slot) {
       int idx = clusterIdx[slot];
       if (idx < 0 || idx >= count)
         break;
+      float edgeFade = clusterFade[slot];
+      if (edgeFade <= 0.001)
+        continue;
 
       WorldLight l = fetchWorldLight(idx);
       vec2 targetPos;
@@ -70,7 +74,7 @@ void main() {
         continue;
 
       float dist = sqrt(distSq);
-      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW;
+      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW * edgeFade;
       if (atten * l.intensity < 0.0035)
         continue;
 

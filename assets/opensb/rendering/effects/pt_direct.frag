@@ -36,12 +36,16 @@ void main() {
   int count = min(lightCount, 128);
 
   if (ptSimplifiedLighting != 0 && count > 0) {
-    int clusterIdx[8];
-    fetchClusterLights(gridPos, clusterIdx);
-    for (int slot = 0; slot < 8; ++slot) {
+    int clusterIdx[12];
+    float clusterFade[12];
+    fetchClusterLights(gridPos, clusterIdx, clusterFade);
+    for (int slot = 0; slot < 12; ++slot) {
       int idx = clusterIdx[slot];
       if (idx < 0 || idx >= count)
         break;
+      float edgeFade = clusterFade[slot];
+      if (edgeFade <= 0.001)
+        continue;
       WorldLight l = fetchWorldLight(idx);
       vec2 targetPos;
       float areaW;
@@ -52,7 +56,7 @@ void main() {
         continue;
 
       float dist = sqrt(distSq);
-      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW;
+      float atten = computeLightAttenuation(l, toLight, dist, distSq) * areaW * edgeFade;
       if (atten * l.intensity < 0.003)
         continue;
 
