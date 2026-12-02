@@ -10,7 +10,7 @@
   },
 
   "adminCommands": {
-    "banip": "Usage /banip <IP> [reason] [seconds]. Ban a numeric IPv4 or IPv6 address, even when no player is online. Omit seconds for a permanent ban; quote reasons containing spaces."
+    "banip": "Usage /banip <IP> [reason] [seconds]. Ban a IP (v4 or v6) directly. "
   },
 
   "openSbDebugCommands": {
