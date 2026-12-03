@@ -13,6 +13,14 @@
 
   "postProcessLayers" : [
     {
+      "name" : "fancyLightingStatic",
+      "stage" : "lighting",
+      "group" : "fancyLighting",
+      "onlyWhenGlobalTrue" : "staticCacheDirty",
+      "effects" : ["pt_static"],
+      "passes" : 1
+    },
+    {
       "name" : "fancyLightingTrace",
       "stage" : "lighting",
       "group" : "fancyLighting",
@@ -73,13 +81,21 @@
           "default" : 1.15,
           "effects" : ["pt_direct", "pt_trace"]
         },
+        "ptGiReach" : {
+          "label" : "GI Reach",
+          "type" : "slider",
+          "range" : [12, 32],
+          "delta" : 2,
+          "default" : 22,
+          "effects" : ["pt_direct", "pt_trace"]
+        },
         "ptSpectralDispersion" : {
           "label" : "Wavelength Shift",
           "type" : "slider",
           "range" : [0.0, 2.0],
           "delta" : 0.05,
           "default" : 1.0,
-          "effects" : ["pt_direct", "pt_trace", "pt_shafts"]
+          "effects" : ["pt_static", "pt_direct", "pt_trace", "pt_shafts"]
         },
         "ptPenetrationScale" : {
           "label" : "Light Penetration",
@@ -87,7 +103,7 @@
           "range" : [0.4, 2.0],
           "delta" : 0.05,
           "default" : 1.0,
-          "effects" : ["pt_direct", "pt_trace", "pt_shafts"]
+          "effects" : ["pt_static", "pt_direct", "pt_trace", "pt_shafts"]
         },
         "ptTranslucencyGlow" : {
           "label" : "Translucency Glow",
@@ -103,7 +119,7 @@
           "range" : [0.0, 2.0],
           "delta" : 0.05,
           "default" : 1.0,
-          "effects" : ["pt_trace"]
+          "effects" : ["pt_static", "pt_trace"]
         },
         "ptTemporalBlend" : {
           "label" : "Temporal Smooth",
@@ -144,6 +160,14 @@
           "delta" : 0.05,
           "default" : 1.0,
           "effects" : ["pt_shafts", "pt_post"]
+        },
+        "ptShaftLength" : {
+          "label" : "Shaft Length",
+          "type" : "slider",
+          "range" : [0.5, 2.5],
+          "delta" : 0.05,
+          "default" : 1.35,
+          "effects" : ["pt_shafts", "pt_direct", "pt_trace"]
         },
         "ptDepthBlur" : {
           "label" : "Parallax Blur",
@@ -186,10 +210,16 @@
           "effects" : ["world", "sky_atmo", "pt_post"]
         },
         "ptSimplifiedLighting" : {
-          "label" : "Simplified Lighting",
+          "label" : "Simplified Dynamic",
           "type" : "checkbox",
           "default" : 1,
           "effects" : ["pt_direct", "pt_trace"]
+        },
+        "ptSimplifiedStaticLighting" : {
+          "label" : "Simplified Static",
+          "type" : "checkbox",
+          "default" : 0,
+          "effects" : ["pt_static"]
         }
       }
     }

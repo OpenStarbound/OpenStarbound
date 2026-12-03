@@ -110,6 +110,35 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
     m_renderer->setGlobalEffectParameter("tileGridOriginDelta", tileGridOriginDelta);
     m_renderer->setGlobalEffectParameter("lightCount", (int)sd.lightCount);
     m_renderer->setGlobalEffectParameter("lightGridSize", Vec2F(sd.lightGridSize));
+    m_renderer->setGlobalEffectParameter("staticLightCount", (int)sd.staticLightCount);
+
+    // Detect if any shader slider affecting static direct lighting changed on GPU
+    bool staticDirty = sd.staticCacheDirty || !m_hasPreviousShaderFrame;
+    {
+      auto paramFloat = [&](char const* name, float def) -> float {
+        if (auto p = m_renderer->getEffectScriptableParameter("pt_static", name)) {
+          if (auto f = p->ptr<float>()) return *f;
+          if (auto i = p->ptr<int>()) return (float)*i;
+          if (auto b = p->ptr<bool>()) return *b ? 1.0f : 0.0f;
+        }
+        return def;
+      };
+      float sp[4] = {
+          paramFloat("ptSpectralDispersion", 1.0f),
+          paramFloat("ptPenetrationScale", 1.0f),
+          paramFloat("ptSoftShadowScale", 1.0f),
+          paramFloat("ptSimplifiedStaticLighting", 0.0f)
+        };
+      XXHash64 ph;
+      ph.push((char const*)sp, sizeof(sp));
+      uint64_t pd = ph.digest();
+      if (!m_hasLastStaticParamsHash || pd != m_lastStaticParamsHash) {
+        staticDirty = true;
+        m_lastStaticParamsHash = pd;
+        m_hasLastStaticParamsHash = true;
+      }
+    }
+    m_renderer->setGlobalEffectParameter("staticCacheDirty", staticDirty);
 
     m_renderer->setTileGridSize(sd.tileGridSize);
     m_renderer->setTexture("worldTileOptical", sd.tileOptical);
@@ -122,8 +151,11 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
       m_renderer->setTexture("worldTilePreview", sd.tilePreview);
     m_renderer->setTexture("worldLights", sd.lightData);
     m_renderer->setTexture("worldLightGrid", sd.lightGrid);
+    if (sd.staticCacheDirty && !sd.staticLightData.empty())
+      m_renderer->setTexture("worldStaticLights", sd.staticLightData);
   } else {
     m_renderer->setGlobalEffectParameter("hasTilePreview", false);
+    m_renderer->setGlobalEffectParameter("staticCacheDirty", false);
   }
 
   // Run GPU world-space lighting stage (e.g. path-traced spectral GI) before drawing world geometry

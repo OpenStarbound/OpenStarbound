@@ -65,6 +65,8 @@ private:
   Vec2I m_prevTileGridOrigin;
   bool m_hasPreviousShaderFrame = false;
   int m_shaderFrameIndex = 0;
+  uint64_t m_lastStaticParamsHash = 0;
+  bool m_hasLastStaticParamsHash = false;
 
   float m_preloadTextureChance;
 };

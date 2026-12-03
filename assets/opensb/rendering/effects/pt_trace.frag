@@ -6,9 +6,12 @@ uniform sampler2D ptDirectTex;
 uniform vec2 ptDirectSize;
 uniform sampler2D ptDirectFill;
 uniform vec2 ptDirectFillSize;
+uniform sampler2D ptStaticDirect;
 
 uniform float ptRayCount;
 uniform float ptBounceIntensity;
+uniform float ptGiReach;
+uniform float ptShaftLength;
 uniform float ptSpectralDispersion;
 uniform float ptPenetrationScale;
 uniform float ptTranslucencyGlow;
@@ -48,11 +51,13 @@ void main() {
   float halton4 = (cyclicFrame == 0) ? 0.125 : ((cyclicFrame == 1) ? 0.625 : ((cyclicFrame == 2) ? 0.375 : 0.875));
 
   // =========================================================================
-  // 1) DIRECT PATH-TRACED DYNAMIC LIGHTS
-  //    Simplified mode: trace top 5 Hero lights at 1/3-res with soft penumbra, and composite
-  //    secondary Fill lights (slots 5..15) in 1 bilinear fetch from tile-grid ptDirectFill MRT!
+  // 1) DIRECT LIGHTS: CACHED STATIC LIGHTS (1 FETCH) + LIVE DYNAMIC LIGHTS
+  //    Static furniture/block lights are pre-traced at 4x tile res in ptStaticDirect
+  //    (rebuilt only when tiles/static lights change or camera crosses a 16-tile step).
+  //    Dynamic lights (flashlights, flickering torches, projectiles, particles) are traced live!
   // =========================================================================
-  vec3 directLight = vec3(0.0);
+  vec2 staticUv = clamp(gridPos / max(tileGridSize, vec2(1.0)), vec2(0.0), vec2(1.0));
+  vec3 directLight = texture(ptStaticDirect, staticUv).rgb;
   vec3 particleLight = vec3(0.0);
   int count = min(lightCount, 128);
 
@@ -110,14 +115,9 @@ void main() {
       }
     }
 
-    // Composite secondary fill lights (slots 5..15) computed at tile-grid res in pt_direct (attachment 1).
-    // Clamping bilinear UV inside the current 4x4 cluster prevents double-counting when a light switches
-    // between slot 4 (Hero) and slot 5 (Fill) across adjacent clusters.
+    // Composite secondary dynamic fill lights (slots 5..15) computed at tile-grid res in pt_direct (attachment 1).
     if (clusterIdx[4] >= 0) {
-      vec2 cMin = vec2(clusterCoord * 4) + vec2(0.5);
-      vec2 cMax = vec2(clusterCoord * 4 + 4) - vec2(0.5);
-      vec2 fillPos = clamp(gridPos, cMin, cMax);
-      vec2 fillUv = clamp(fillPos / max(ptDirectFillSize, vec2(1.0)), vec2(0.0), vec2(1.0));
+      vec2 fillUv = clamp(gridPos / max(ptDirectFillSize, vec2(1.0)), vec2(0.0), vec2(1.0));
       directLight += texture(ptDirectFill, fillUv).rgb;
     }
   } else {
@@ -173,13 +173,14 @@ void main() {
   vec3 skyLight = vec3(0.0);
   const float fanOff[3] = float[3](-1.0, 0.0, 1.0);
   const float fanW[3]   = float[3](0.275, 0.45, 0.275);
+  int skyFanSteps = clamp(int(20.0 * clamp(ptShaftLength, 0.5, 2.5) + 0.5), 14, 40);
   for (int s = 0; s < 3; ++s) {
     float a = fanOff[s] * halfSpread + tinyJitter;
     float cs = cos(a);
     float sn = sin(a);
     vec2 sDir = vec2(sunDirection.x * cs - sunDirection.y * sn,
                      sunDirection.x * sn + sunDirection.y * cs);
-    skyLight += evaluateSkyContribution(gridPos, sDir, ptSpectralDispersion, ptPenetrationScale, 20) * fanW[s];
+    skyLight += evaluateSkyContribution(gridPos, sDir, ptSpectralDispersion, ptPenetrationScale, skyFanSteps) * fanW[s];
   }
 
   // =========================================================================
@@ -191,6 +192,9 @@ void main() {
   // Keep rays evenly locked around 360° with only a tiny sub-stratum phase shift per frame
   float stratumStep = TWO_PI / float(numRays);
   float baseAngle = (ign * 0.35 + halton4 * 0.65) * stratumStep;
+
+  int giMaxSteps = clamp(int(ptGiReach + 0.5), 12, 32);
+  float giMaxDist = float(giMaxSteps);
 
   if (ptBounceIntensity > 0.01) {
     for (int r = 0; r < 24; ++r) {
@@ -215,8 +219,11 @@ void main() {
       float t = 0.0;
       ivec2 prevCell = cell;
       bool hitSkyWindow = false;
+      bool hitSolidWall = false;
 
-      for (int stepIdx = 0; stepIdx < 16; ++stepIdx) {
+      for (int stepIdx = 0; stepIdx < 32; ++stepIdx) {
+        if (stepIdx >= giMaxSteps)
+          break;
         float tNext = min(tMax.x, tMax.y);
         float segLen = max(tNext - t, 0.0);
         if (!isCellInGrid(cell)) {
@@ -245,11 +252,12 @@ void main() {
             float entryFactor = 0.14 + 0.34 * clamp(segLen, 0.0, 1.0);
             T *= exp(-sigma * (segLen * entryFactor));
           } else {
+            hitSolidWall = true;
             vec3 hitAlbedo = max(alb.rgb, vec3(0.06));
             float refl = 0.44 + 0.76 * alb.a;
             // ptDirect already contains Direct + Infinite Multi-Bounce GI!
             vec3 faceRad = max(sampleDirectCache(cell), sampleDirectCache(prevCell) * 0.90);
-            float distAtten = 1.0 / (1.0 + t * 0.08);
+            float distAtten = 1.0 / (1.0 + t * 0.06);
             rayRadi += T * hitAlbedo * refl * faceRad * distAtten;
 
             // Continue penetrating with Beer-Lambert spectral attenuation for subsurface light bleed
@@ -285,11 +293,11 @@ void main() {
               rayRadi += T * environmentLight * winTint * (skyDistAtten * diffBoost);
             } else if (bg.a >= 0.5) {
               vec3 bgRad = sampleDirectCache(cell);
-              float bgDistAtten = 1.0 / (1.0 + t * 0.16);
-              rayRadi += T * bg.rgb * bgRad * (0.055 * segLen * bgDistAtten);
+              float bgDistAtten = 1.0 / (1.0 + t * 0.12);
+              rayRadi += T * max(bg.rgb, vec3(0.18)) * bgRad * (0.095 * segLen * bgDistAtten);
             }
           }
-          T *= exp(-vec3(0.020, 0.022, 0.024) * segLen);
+          T *= exp(-vec3(0.014, 0.015, 0.017) * segLen);
         }
 
         if (max(T.r, max(T.g, T.b)) < 0.014)
@@ -297,7 +305,7 @@ void main() {
 
         prevCell = cell;
         t = tNext;
-        if (t > 16.0)
+        if (t > giMaxDist)
           break;
 
         if (tMax.x < tMax.y) {
@@ -307,6 +315,13 @@ void main() {
           tMax.y += invDir.y;
           cell.y += stepDir.y;
         }
+      }
+
+      // Far-field enclosure bounce: if a ray traveled across a large open room without hitting a wall,
+      // harvest the infinite-bounce GI cache at its endpoint so large lit halls illuminate smoothly in the center!
+      if (!hitSolidWall && !hitSkyWindow && isCellInGrid(prevCell)) {
+        vec3 farRad = sampleDirectCache(prevCell);
+        rayRadi += T * farRad * 0.48;
       }
 
       indirectLight += min(rayRadi, vec3(4.5));

@@ -478,11 +478,11 @@ float computeLightAttenuation(WorldLight l, vec2 toLight, float dist, float dist
     typeWeight = 1.92;
   }
 
-  if (l.pointBeam > 0.001 && dist > 0.001) {
+  if (l.flags > 0.5 && l.flags < 1.5 && l.pointBeam > 0.001 && dist > 0.001) {
     vec2 dirFromLight = -toLight / dist;
     float cone = clamp(1.0 - l.pointBeam * (1.0 - dot(dirFromLight, l.beamDir)), 0.0, 1.0);
     cone = cone * cone * (3.0 - 2.0 * cone);
-    falloff *= mix(l.beamAmbience, 1.0, cone);
+    falloff *= mix(clamp(l.beamAmbience, 0.0, 1.0), 1.0, cone);
   }
 
   return falloff * typeWeight;

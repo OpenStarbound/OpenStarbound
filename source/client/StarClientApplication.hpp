@@ -75,6 +75,7 @@ private:
     PostProcessGroup* group;
     RenderStage stage = RenderStage::PostWorld;
     Maybe<String> configFlag;
+    Maybe<String> onlyWhenGlobalTrue;
   };
 
   void renderReload();
@@ -130,6 +131,7 @@ private:
   StringMap<PostProcessGroup> m_postProcessGroups;
   List<PostProcessLayer> m_postProcessLayers;
   StringMap<size_t> m_labelledPostProcessLayers;
+  bool m_forceStaticCacheRebuild = true;
 
   // Valid if main app state == SinglePlayer
   UniverseServerPtr m_universeServer;

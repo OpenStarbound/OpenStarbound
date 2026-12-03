@@ -5,6 +5,7 @@
 uniform sampler2D sceneTexture;
 
 uniform float ptLightShafts;
+uniform float ptShaftLength;
 uniform float ptPenetrationScale;
 uniform float ptSpectralDispersion;
 
@@ -47,12 +48,12 @@ void main() {
   // 1) WORLD-SPACE VOLUMETRIC SHAFTS (Windows, Stained Glass, Cave Skylights,
   //    Ruin Interiors & Piecewise Snell-Refracted Underwater Caustic Shafts)
   // =========================================================================
-  // Smooth, branchless diagonal shaft angle (never vertical bars even at high noon)
-  float slantX = sunDirection.x * 0.92 + 0.30 * (1.0 - abs(sunDirection.x));
+  // Smooth, C1-continuous diagonal shaft angle (no noon kink or vertical bars)
+  float smoothAbsX = sqrt(sunDirection.x * sunDirection.x + 0.04);
+  float slantX = sunDirection.x * 0.92 + 0.30 * max(1.0 - smoothAbsX, 0.0);
   vec2 airShaftDir = normalize(vec2(slantX, max(sunDirection.y, 0.38)));
   // Snell's-law refracted direction used ONLY while stepping inside water/liquid
   vec2 waterShaftDir = normalize(vec2(airShaftDir.x * 0.62, max(airShaftDir.y, 0.78)));
-  vec2 perp = vec2(-airShaftDir.y, airShaftDir.x);
 
   // Only activate tile-grid shafts inside rooms/caves (background walls) or inside liquids.
   // Wide-open outdoor air uses smooth crepuscular rays (Part 2) so there are zero blocky tile ghosts!
@@ -60,9 +61,11 @@ void main() {
 
   vec3 worldShaft = vec3(0.0);
   if (shelter > 0.02) {
-    const int WS_STEPS = 20;
-    const float WS_MAX_DIST = 24.0;
-    float stepLen = WS_MAX_DIST / float(WS_STEPS);
+    const int WS_STEPS = 28;
+    float lenScale = clamp(ptShaftLength, 0.5, 2.5);
+    float maxDist = 24.0 * lenScale;
+    float stepLen = maxDist / float(WS_STEPS);
+    float decayRate = 0.115 / lenScale;
     float penInv = 1.0 / max(ptPenetrationScale, 0.35);
     float disp = clamp(ptSpectralDispersion, 0.0, 2.0);
 
@@ -109,7 +112,7 @@ void main() {
       }
 
       if (skyOpen > 0.05) {
-        float w = exp(-t * 0.115) * skyOpen;
+        float w = exp(-t * decayRate) * skyOpen;
         accum += transmittance * w;
       }
 
@@ -117,20 +120,20 @@ void main() {
       t += stepLen;
     }
 
-    // Normalize integral so peak indoor window / cave shaft stays balanced and luminous
-    accum /= 6.8;
+    // Normalize integral so peak indoor window / cave shaft stays balanced across shaft lengths
+    accum /= (6.8 * (0.75 + 0.35 * lenScale));
 
-    // World-anchored drifting dust-mote streaks (or shimmering caustic ribbons underwater)
-    float beamCoord = dot(worldPos, perp);
-    float beamAlong = dot(worldPos, airShaftDir);
-    float modulation = 0.80 + 0.20 * sin(beamCoord * 1.15 + worldTime * 0.24)
-                                   * cos(beamCoord * 0.52 - beamAlong * 0.12 - worldTime * 0.16);
+    // Angle-independent, world-seamless slow atmospheric dust-mote drift (constant speed at all sun angles!)
+    vec2 wp = worldPos * 0.35;
+    float drift1 = sin(wp.x * 1.35 + wp.y * 0.85 + worldTime * 0.14);
+    float drift2 = cos(wp.x * 0.65 - wp.y * 1.15 - worldTime * 0.09);
+    float modulation = 0.86 + 0.14 * (drift1 * drift2);
     if (localLiquid > 0.08) {
-      // Organic multi-harmonic dappled underwater sunbeam columns (no repetitive zebra stripes!)
-      float w1 = sin(beamCoord * 0.85 + worldTime * 0.85 + sin(beamAlong * 0.25 - worldTime * 0.55));
-      float w2 = sin(beamCoord * 1.75 - worldTime * 1.25 + beamAlong * 0.16);
-      float w3 = cos(beamCoord * 2.90 + worldTime * 1.70 - beamAlong * 0.22);
-      float dappled = 0.55 + 0.55 * pow(clamp(0.5 + 0.5 * (0.52 * w1 + 0.32 * w2 + 0.16 * w3), 0.0, 1.0), 1.65);
+      // Organic multi-harmonic dappled underwater sunbeam columns (constant speed at all sun angles!)
+      float w1 = sin(wp.x * 2.40 + wp.y * 0.65 + worldTime * 0.55 + sin(wp.y * 0.70 - worldTime * 0.35));
+      float w2 = sin(wp.x * 4.80 - wp.y * 1.10 - worldTime * 0.80);
+      float w3 = cos(wp.x * 7.60 + wp.y * 1.45 + worldTime * 1.05);
+      float dappled = 0.58 + 0.50 * pow(clamp(0.5 + 0.5 * (0.52 * w1 + 0.32 * w2 + 0.16 * w3), 0.0, 1.0), 1.65);
       modulation = mix(modulation, dappled * 1.15, localLiquid);
     }
 

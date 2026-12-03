@@ -34,6 +34,10 @@ struct WorldShaderData {
   Image lightGrid = Image(PixelFormat::RGBA_F);
   Vec2U lightGridSize = Vec2U(1, 1);
 
+  Image staticLightData = Image(PixelFormat::RGBA_F);
+  uint32_t staticLightCount = 0;
+  bool staticCacheDirty = true;
+
   float worldTime = 0.0f;
   float timeOfDay = 0.0f;
   float dayCycle = 1.0f;

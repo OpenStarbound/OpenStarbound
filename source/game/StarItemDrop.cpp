@@ -381,6 +381,9 @@ void ItemDrop::renderLightSources(RenderCallback* renderCallback) {
   light.type = LightType::Spread;
   light.color = Vec3F::filled(20.f / 255.f);
   light.position = position();
+  light.pointBeam = 0.0f;
+  light.beamAngle = 0.0f;
+  light.beamAmbience = 0.0f;
   renderCallback->addLightSource(std::move(light));
 }
 

@@ -583,6 +583,22 @@ void ClientApplication::runRenderStage(RenderStage stage) {
     }
     if (layer.configFlag && !config->get(*layer.configFlag).optBool().value(true))
       continue;
+    if (layer.onlyWhenGlobalTrue) {
+      bool cond = false;
+      if (*layer.onlyWhenGlobalTrue == "staticCacheDirty" && m_forceStaticCacheRebuild) {
+        cond = true;
+        m_forceStaticCacheRebuild = false;
+      } else if (auto gp = renderer->getGlobalEffectParameter(*layer.onlyWhenGlobalTrue)) {
+        if (auto b = gp->ptr<bool>())
+          cond = *b;
+        else if (auto i = gp->ptr<int>())
+          cond = (*i != 0);
+        else if (auto f = gp->ptr<float>())
+          cond = (*f > 0.5f);
+      }
+      if (!cond)
+        continue;
+    }
 
     for (unsigned i = 0; i < layer.passes; i++) {
       for (auto& effect : layer.effects) {
@@ -676,9 +692,11 @@ void ClientApplication::renderReload() {
     }
     RenderStage stage = RenderStageNames.getLeft(layer.getString("stage", "postWorld"));
     Maybe<String> configFlag = layer.optString("configFlag");
-    m_postProcessLayers.append(PostProcessLayer{std::move(effects), (unsigned)layer.getUInt("passes", 1), group, stage, std::move(configFlag)});
+    Maybe<String> onlyWhenGlobalTrue = layer.optString("onlyWhenGlobalTrue");
+    m_postProcessLayers.append(PostProcessLayer{std::move(effects), (unsigned)layer.getUInt("passes", 1), group, stage, std::move(configFlag), std::move(onlyWhenGlobalTrue)});
   }
 
+  m_forceStaticCacheRebuild = true;
   loadEffectConfig("interface");
 }
 
