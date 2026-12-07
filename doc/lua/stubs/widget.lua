@@ -6,8 +6,8 @@ widget = {}
 
 --- Plays a sound. ---
 ---@param audio string
----@param loops number
----@param volume number
+---@param loops number?
+---@param volume number?
 ---@return void
 function widget.playSound(audio, loops, volume) end
 
