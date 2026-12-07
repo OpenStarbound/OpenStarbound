@@ -18,7 +18,7 @@ function npc.species() end
 function npc.gender() end
 
 --- Returns the specific humanoid identity of the npc, containing information such as hair style and idle pose. ---
----@return Json
+---@return any
 function npc.humanoidIdentity() end
 
 --- Returns the npc type of the npc. ---
@@ -34,11 +34,11 @@ function npc.seed() end
 function npc.level() end
 
 --- Returns the list of treasure pools that will spawn when the npc dies. ---
----@return List<String>
+---@return string[]
 function npc.dropPools() end
 
 --- Sets the list of treasure pools that will spawn when the npc dies. ---
----@param pools List<String>
+---@param pools string[]
 ---@return void
 function npc.setDropPools(pools) end
 
@@ -52,16 +52,16 @@ function npc.maxEnergy() end
 
 --- Makes the npc say a string. Optionally pass in tags to replace text tags. Optionally give config options for the chat message. Returns whether the chat message was successfully added. Available options: ``` { drawBorder = true, fontSize = 8, color = {255, 255, 255}, sound = "/sfx/humanoid/avian_chatter_male1.ogg" } ``` ---
 ---@param line string
----@param tags Map<String,String>
----@param config Json
+---@param tags table<string, string>
+---@param config any
 ---@return boolean
 function npc.say(line, tags, config) end
 
 --- Makes the npc say a line, with a portrait chat bubble. Optionally pass in tags to replace text tags. Optionally give config options for the chat message. Returns whether the chat message was successfully added. Available options: ``` { drawMoreIndicator = true, sound = "/sfx/humanoid/avian_chatter_male1.ogg" } ``` ---
 ---@param line string
 ---@param portrait string
----@param tags Map<String,String>
----@param config Json
+---@param tags table<string, string>
+---@param config any
 ---@return boolean
 function npc.sayPortrait(line, portrait, tags, config) end
 
@@ -95,16 +95,16 @@ function npc.resetLounging() end
 function npc.isLounging() end
 
 --- Returns the EntityId of the loungeable the NPC is currently lounging in. Returns nil if not lounging. ---
----@return Maybe<EntityId>
+---@return EntityId?
 function npc.loungingIn() end
 
 --- Sets the list of quests the NPC will offer. ---
----@param quests JsonArray
+---@param quests? (string | table<string, any>)[]
 ---@return void
 function npc.setOfferedQuests(quests) end
 
 --- Sets the list of quests the played can turn in at this npc. ---
----@param quests JsonArray
+---@param quests? string[]
 ---@return void
 function npc.setTurnInQuests(quests) end
 
@@ -185,7 +185,7 @@ function npc.setPersistent(persistent) end
 function npc.setKeepAlive(keepAlive) end
 
 --- Sets a damage team for the npc in the format: `{type = "enemy", team = 2}` ---
----@param damageTeam Json
+---@param damageTeam DamageTeam
 ---@return void
 function npc.setDamageTeam(damageTeam) end
 

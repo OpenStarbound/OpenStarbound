@@ -61,12 +61,12 @@ function widget.blur(widgetName) end
 
 --- Returns the arbitrary data value set for the widget. ---
 ---@param widgetName string
----@return Json
+---@return any
 function widget.getData(widgetName) end
 
 --- Sets arbitrary data for the widget. ---
 ---@param widgetName string
----@param data Json
+---@param data any
 ---@return void
 function widget.setData(widgetName, data) end
 
@@ -83,7 +83,7 @@ function widget.inMember(widgetName, screenPosition) end
 
 --- Creates a new child widget with the specified config and adds it to the specified widget, optionally with the specified name. ---
 ---@param widgetName string
----@param childConfig Json
+---@param childConfig any
 ---@param childName string
 ---@return void
 function widget.addChild(widgetName, childConfig, childName) end
@@ -148,13 +148,13 @@ function widget.setButtonImage(widgetName, baseImage) end
 
 --- Sets the full image set of a ButtonWidget. ``` { base = "image.png", hover = "image.png", pressed = "image.png", disabled = "image.png", } ``` ---
 ---@param widgetName string
----@param imageSet Json
+---@param imageSet any
 ---@return void
 function widget.setButtonImages(widgetName, imageSet) end
 
 --- Similar to widget.setButtonImages, but sets the images used for the checked state of a checkable ButtonWidget. ---
 ---@param widgetName string
----@param imageSet Json
+---@param imageSet any
 ---@return void
 function widget.setButtonCheckedImages(widgetName, imageSet) end
 
@@ -281,7 +281,7 @@ function widget.itemSlotItem(widgetName) end
 
 --- Sets the item in the specified item slot widget. ---
 ---@param widgetName string
----@param itemDescriptor Json
+---@param itemDescriptor any
 ---@return void
 function widget.setItemSlotItem(widgetName, itemDescriptor) end
 
@@ -322,7 +322,7 @@ function drawImage(image, position, scale, color, centered) end
 --- Draws an image to the canvas, centered on position, with slightly different options.
 ---@param image string
 ---@param position Vec2F
----@param scale Variant<Vec2F, float>
+---@param scale Vec2F | float
 ---@param color Color
 ---@param rotation number
 ---@return void
@@ -367,14 +367,14 @@ function drawRect(rect, color) end
 function drawPoly(poly, color, lineWidth) end
 
 --- Draws a list of filled triangles to the canvas.
----@param triangles List<PolyF>
+---@param triangles PolyF[]
 ---@param color Color
 ---@return void
 function drawTriangles(triangles, color) end
 
 --- Draws text on the canvas. textPositioning is in the format: ```lua { position = {0, 0} horizontalAnchor = "left", -- left, mid, right verticalAnchor = "top", -- top, mid, bottom wrapWidth = nil -- wrap width in pixels or nil } ```
 ---@param text string
----@param textPositioning Json
+---@param textPositioning any
 ---@param fontSize unsigned
 ---@param color Color
 ---@param lineSpacing number

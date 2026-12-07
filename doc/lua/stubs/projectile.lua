@@ -6,8 +6,8 @@ projectile = {}
 
 --- Returns the value for the specified config parameter. If there is no value set, returns the default. ---
 ---@param parameter string
----@param default Json
----@return Json
+---@param default any
+---@return any
 function projectile.getParameter(parameter, default) end
 
 --- Destroys the projectile. ---
@@ -44,7 +44,7 @@ function projectile.setTimeToLive(timeToLive) end
 ---@return boolean
 function projectile.collision() end
 
---- Immediately performs the specified action. Action should be specified in a format identical to a single entry in e.g. actionOnReap in the projectile's configuration. This function will not properly perform rendering actions as they will not be networked. --- #### 'void' projectile.setReferenceVelocity(Maybe<`Vec2F`> velocity) Sets the projectile's reference velocity (a base velocity to which movement is relative)
----@param action Json
+--- Immediately performs the specified action. Action should be specified in a format identical to a single entry in e.g. actionOnReap in the projectile's configuration. This function will not properly perform rendering actions as they will not be networked. --- #### 'void' projectile.setReferenceVelocity(`Vec2F`? velocity) Sets the projectile's reference velocity (a base velocity to which movement is relative)
+---@param action any
 ---@return void
 function projectile.processAction(action) end

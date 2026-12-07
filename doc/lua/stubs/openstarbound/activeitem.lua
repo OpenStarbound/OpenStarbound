@@ -1,10 +1,10 @@
 ---@meta
 
 --- activeItem API
----@class activeItem
+---@class OpenStarboundActiveItem
 activeItem = {}
 
---- If **icon** is a `String` it will set the item's secondary icon to the image at it's path, this path can be local to the item's directory, or a global path. If **icon** is a `List<Drawable>` it will use those drawbles as the item's secondary icon. Any image drawables can have their path be local to the item's directory or global as well. Secondary icons are shown in the right hand slot of two handed items. ---
+--- If **icon** is a `string` it will set the item's secondary icon to the image at it's path, this path can be local to the item's directory, or a global path. If **icon** is a `Drawable[]` it will use those drawbles as the item's secondary icon. Any image drawables can have their path be local to the item's directory or global as well. Secondary icons are shown in the right hand slot of two handed items. ---
 ---@return void
 function activeItem.setSecondaryIcon() end
 
@@ -42,8 +42,8 @@ function activeItem.cooldownTime() end
 
 --- Returns the value of the fireable parameter **name** from the item's configuration, or **default** when the parameter is not defined. ---
 ---@param name string
----@param default Json
----@return Json
+---@param default any
+---@return any
 function activeItem.fireableParam(name, default) end
 
 --- Returns whether the item can currently begin firing. ---

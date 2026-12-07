@@ -1,15 +1,15 @@
 ---@meta
 
 --- player API
----@class player
+---@class OpenStarboundPlayer
 player = {}
 
---- Serializes the player to Json the same way Starbound does for disk storage and returns it. ---
----@return Json
+--- Serializes the player to JSON the same way Starbound does for disk storage and returns it. ---
+---@return any
 function player.save() end
 
---- Reloads the player from a Json **save**. This will reset active ScriptPanes and scripts running on the player. ---
----@param save Json
+--- Reloads the player from a JSON **save**. This will reset active ScriptPanes and scripts running on the player. ---
+---@param save any
 ---@return void
 function player.load(save) end
 
@@ -41,22 +41,22 @@ function player.refreshHumanoidParameters() end
 function player.setHumanoidParameter(key) end
 
 --- Replaces the current table of humanoid parameters that overwrite values in the humanoid config. ---
----@param parameters JsonObject
+---@param parameters table<string, any>
 ---@return void
 function player.setHumanoidParameters(parameters) end
 
 --- Gets a humanoid parameter. ---
 ---@param key string
----@return Maybe<Json>
+---@return any?
 function player.getHumanoidParameter(key) end
 
 --- Gets a table of all the humanoid parameters. ---
----@return JsonObject
+---@return table<string, any>
 function player.getHumanoidParameters() end
 
 --- Gets the active humanoid config. If withOverrides is true, returns it with the overrides applied by armor. The humanoid config controls how the player is animated, as well as their movement properties. ---
 ---@param withOverrides boolean
----@return JsonObject
+---@return table<string, any>
 function player.humanoidConfig(withOverrides) end
 
 --- Sets the player's species. Must be a valid species. Implicitly calls `player.refreshHumanoidParameters()` if species is changed. ---
@@ -78,7 +78,7 @@ function player.imagePath() end
 ---@return void
 function player.setImagePath(imagePath) end
 
---- Returns the player's personality as a `table` containing a `String` idle, `String` armIdle, `Vec2F` headOffset and `Vec2F` armOffset. ---
+--- Returns the player's personality as a `table` containing a `string` idle, `string` armIdle, `Vec2F` headOffset and `Vec2F` armOffset. ---
 ---@return Personality
 function player.personality() end
 
@@ -231,7 +231,7 @@ function player.currentEmote() end
 
 --- Returns whether the player's armor in the specified slot is visible. Returns `nil` if the slot doesn't exist. ---
 ---@param slotName string
----@return Maybe<boolean>
+---@return boolean?
 function player.armorVisible(slotName) end
 
 --- Sets whether the player's armor in the specified slot is visible. ---
@@ -250,7 +250,7 @@ function player.actionBarGroup() end
 function player.setActionBarGroup(barId) end
 
 --- Returns the player's selected action bar slot. ---
----@return Variant<unsigned, EssentialItem>
+---@return unsigned | EssentialItem
 function player.selectedActionBarSlot() end
 
 --- Sets the player's selected action bar slot. ---
@@ -268,11 +268,11 @@ function player.setDamageTeam(team) end
 function player.say(line) end
 
 --- Returns the specific humanoid identity of the player, containing information such as hair style and idle pose. ---
----@return Json
+---@return any
 function player.humanoidIdentity() end
 
 --- Sets the specific humanoid identity of the player. Implicitly calls `player.refreshHumanoidParameters()` if species or imagePath is changed. ---
----@param humanoidIdentity Json
+---@param humanoidIdentity any
 ---@return void
 function player.setHumanoidIdentity(humanoidIdentity) end
 
@@ -281,7 +281,7 @@ function player.setHumanoidIdentity(humanoidIdentity) end
 ---@return ItemDescriptor
 function player.item(itemSlot) end
 
---- Puts the specified item into the specified itemSlot. Item slots in item bags are structured like so: `{String bagName, int slot}` ---
+--- Puts the specified item into the specified itemSlot. Item slots in item bags are structured like so: `{string bagName, int slot}` ---
 ---@param itemSlot ItemSlot
 ---@param item ItemDescriptor
 ---@return void
@@ -321,7 +321,7 @@ function player.interactRadius() end
 function player.setInteractRadius(interactRadius) end
 
 --- Returns all the recipes the player can craft with their currently held items and currencies. ---
----@return JsonArray
+---@return table<string, any>[]
 function player.availableRecipes() end
 
 --- Returns the player's current movement state. idle<br> walk<br> run<br> jump<br> fall<br> swim<br> swimIdle<br> lounge<br> crouch<br> teleportIn<br> teleportOut<br> ---
@@ -329,7 +329,7 @@ function player.availableRecipes() end
 function player.currentState() end
 
 --- Returns an array, each entry being a table with `name`, `uuid`, `entity`, `healthPercentage` and `energyPercentage` ---
----@return List<Json>
+---@return { name: string, uuid: Uuid, entity: EntityId, healthPercentage: number, energyPercentage: number }[]?
 function player.teamMembers() end
 
 --- Returns `true` if the player knows the specified codexId, and `false` otherwise. ---
@@ -359,7 +359,7 @@ function player.markCodexUnread(codexId) end
 function player.learnCodex(codexId, markRead) end
 
 --- Returns a JSON object of key-value pairs, which are the codex ID and read status respectively. ---
----@return Json
+---@return table<string, boolean>
 function player.getCodexes() end
 
 --- Returns the codex ID of the newest codex not read and `nil` otherwise. ---
@@ -369,9 +369,9 @@ function player.getNewCodex() end
 --- Calls a function in the specified quest script. ---
 ---@param questId string
 ---@param functionName string
----@param args LuaVariadic
----@return Maybe<LuaValue>
-function player.callQuest(questId, functionName, args) end
+---@param ... LuaValue
+---@return LuaValue?
+function player.callQuest(questId, functionName, ...) end
 
 --- Returns `true` if the player can turn in the specified quest. ---
 ---@param questId string
@@ -379,11 +379,11 @@ function player.callQuest(questId, functionName, args) end
 function player.canTurnInQuest(questId) end
 
 --- Returns the current quest as JSON, or `nil` if no quest is active. ---
----@return Maybe<Json>
+---@return any?
 function player.currentQuest() end
 
 --- Returns the current quest ID, or `nil` if no quest is active. ---
----@return Maybe<String>
+---@return string?
 function player.currentQuestId() end
 
 --- Makes the player perform a dance. Pass `nil` to stop dancing. ---
@@ -401,16 +401,16 @@ function player.nametag() end
 
 --- Returns quest information as JSON. ---
 ---@param questId string
----@return Json
+---@return any
 function player.quest(questId) end
 
 --- Returns a list of all quest IDs the player has. ---
----@return StringList
+---@return string[]
 function player.questIds() end
 
 --- Returns the objectives for the specified quest. ---
 ---@param questId string
----@return Json
+---@return any
 function player.questObjectives(questId) end
 
 --- Returns the portrait for the specified quest. ---
@@ -424,17 +424,17 @@ function player.questPortrait(questId) end
 function player.questState(questId) end
 
 --- Removes a teleport bookmark. Returns `true` if successful. ---
----@param bookmarkConfig Json
+---@param bookmarkConfig any
 ---@return Bool
 function player.removeTeleportBookmark(bookmarkConfig) end
 
 --- Returns a list of server quest IDs. ---
----@return StringList
+---@return string[]
 function player.serverQuestIds() end
 
 --- Sets an animation parameter for the player's humanoid animator. ---
 ---@param parameterName string
----@param value Json
+---@param value any
 ---@return void
 function player.setAnimationParameter(parameterName, value) end
 

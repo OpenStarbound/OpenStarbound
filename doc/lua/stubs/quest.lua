@@ -34,11 +34,11 @@ function quest.templateId() end
 function quest.seed() end
 
 --- Returns the quest descriptor including parameters. ---
----@return Json
+---@return any
 function quest.questDescriptor() end
 
 --- Returns the quest arc descriptor. ---
----@return Json
+---@return any
 function quest.questArcDescriptor() end
 
 --- Returns the quest arc position. (?) ---
@@ -59,17 +59,17 @@ function quest.parameters() end
 
 --- Sets a quest parameter. ---
 ---@param name string
----@param value Json
+---@param value any
 ---@return void
 function quest.setParameter(name, value) end
 
 --- Set a list of quest parameters to use as custom indicators. Example: ``` -- define indicators local entityIndicator = { type = "entity", uniqueId = "techscientist" } local itemIndicator = { type = "item", item = "perfectlygenericitem" } local itemTagIndicator = { type = "itemTag", tag = "weapon" } local itemListIndicator = { type = "itemList", items = [ "perfectlygenericitem", "standingturret" ] } local monsterTypeIndicator = { type = "monsterType", typeName = "peblit" } -- set quest parameters for the indicators quest.setParameter("entity", entityIndicator) quest.setParameter("item", itemIndicator) quest.setParameter("itemTag", itemTagIndicator) quest.setParameter("itemList", itemListIndicator) quest.setParameter("monsterType", monsterTypeIndicator) -- add the set quest parameters to the indicators list quest.setIndicators({"entity", "item", "itemTag", "itemList", "monsterType"}) ``` ---
----@param indicators List<String>
+---@param indicators string[]
 ---@return void
 function quest.setIndicators(indicators) end
 
 --- Set the objectives for the quest tracker. Objectives are in the format {text, completed} Example: ```lua quest.setObjectiveList({ {"Gather 4 cotton", true}, {"Eat 2 cotton", false} }) ``` ---
----@param objectives JsonArray
+---@param objectives? table<integer, [string, boolean]>
 ---@return void
 function quest.setObjectiveList(objectives) end
 
@@ -105,7 +105,7 @@ function quest.setFailureText(failureText) end
 
 --- Sets a portrait to a list of drawables. ---
 ---@param portraitName string
----@param portrait JsonArray
+---@param portrait? Drawable[]
 ---@return void
 function quest.setPortrait(portraitName, portrait) end
 

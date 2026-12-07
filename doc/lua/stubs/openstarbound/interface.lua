@@ -1,7 +1,7 @@
 ---@meta
 
 --- interface API
----@class interface
+---@class OpenStarboundInterface
 interface = {}
 
 --- Queues a message popup at the bottom of the screen with an optional **cooldown** and **springState**. ---

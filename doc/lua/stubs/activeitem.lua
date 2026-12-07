@@ -86,32 +86,32 @@ function activeItem.setArmAngle(angle) end
 function activeItem.setFacingDirection(direction) end
 
 --- Sets a list of active damage sources with coordinates relative to the owner's position or clears them if unspecified. ---
----@param damageSources List<DamageSource>
+---@param damageSources DamageSource[]
 ---@return void
 function activeItem.setDamageSources(damageSources) end
 
 --- Sets a list of active damage sources with coordinates relative to the item's hand position or clears them if unspecified. ---
----@param damageSources List<DamageSource>
+---@param damageSources DamageSource[]
 ---@return void
 function activeItem.setItemDamageSources(damageSources) end
 
 --- Sets a list of active shield polygons with coordinates relative to the owner's position or clears them if unspecified. ---
----@param shieldPolys List<PolyF>
+---@param shieldPolys PolyF[]
 ---@return void
 function activeItem.setShieldPolys(shieldPolys) end
 
 --- Sets a list of active shield polygons with coordinates relative to the item's hand position or clears them if unspecified. ---
----@param shieldPolys List<PolyF>
+---@param shieldPolys PolyF[]
 ---@return void
 function activeItem.setItemShieldPolys(shieldPolys) end
 
 --- Sets a list of active physics force regions with coordinates relative to the owner's position or clears them if unspecified. ---
----@param forceRegions List<PhysicsForceRegion>
+---@param forceRegions PhysicsForceRegion[]
 ---@return void
 function activeItem.setForceRegions(forceRegions) end
 
 --- Sets a list of active physics force regions with coordinates relative to the item's hand position or clears them if unspecified. ---
----@param forceRegions List<PhysicsForceRegion>
+---@param forceRegions PhysicsForceRegion[]
 ---@return void
 function activeItem.setItemForceRegions(forceRegions) end
 
@@ -122,7 +122,7 @@ function activeItem.setCursor(cursor) end
 
 --- Sets a parameter to be used by the item's scripted animator. ---
 ---@param parameter string
----@param value Json
+---@param value any
 ---@return void
 function activeItem.setScriptedAnimationParameter(parameter, value) end
 
@@ -133,7 +133,7 @@ function activeItem.setInventoryIcon(image) end
 
 --- Sets an instance value (parameter) of the item. ---
 ---@param parameter string
----@param value Json
+---@param value any
 ---@return void
 function activeItem.setInstanceValue(parameter, value) end
 
@@ -145,7 +145,7 @@ function activeItem.callOtherHandScript(functionName, args) end
 
 --- Triggers an interact action on the owner as if they had initiated an interaction and the result had returned the specified interaction type and configuration. Can be used to e.g. open GUI windows normally triggered by player interaction with entities. ---
 ---@param interactionType string
----@param config Json
+---@param config any
 ---@param sourceEntityId EntityId
 ---@return void
 function activeItem.interact(interactionType, config, sourceEntityId) end

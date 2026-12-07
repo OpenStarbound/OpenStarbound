@@ -10,37 +10,32 @@ sb = {}
 ---@return number
 function sb.nrand(standardDeviation, mean) end
 
---- Returns a `String` representation of a new, randomly-created `Uuid`. ---
+--- Returns a `string` representation of a new, randomly-created `Uuid`. ---
 ---@return string
 function sb.makeUuid() end
-
 --- Logs the specified formatted string, optionally using the formatted replacement values, to the log file and console with the Info log level. ---
+---@overload fun(formatString: string)
 ---@param formatString string
----@param formatValues LuaValue
----@return void
-function sb.logInfo(formatString, formatValues) end
-
+---@param ... any -- format values
+function sb.logInfo(formatString, ...) end
 --- Logs the specified formatted string, optionally using the formatted replacement values, to the log file and console with the Warn log level. ---
+---@overload fun(formatString: string)
 ---@param formatString string
----@param formatValues LuaValue
----@return void
-function sb.logWarn(formatString, formatValues) end
-
---- Logs the specified formatted string, optionally using the formatted replacement values, to the log file and console with the Error log level. ---
+---@param ... any -- format values
+function sb.logWarn(formatString, ...) end
+--- Logs the specified formatted string, optionally using the formatted replacement values,
+--- to the log file and console with the Error log level.
 ---@param formatString string
----@param formatValues LuaValue
----@return void
-function sb.logError(formatString, formatValues) end
-
+---@param ... any -- format values
+function sb.logError(formatString, ...) end
 --- Sets an entry in the debug log map (visible while in debug mode) using the specified format string and optional formatted replacement values. ---
 ---@param key string
 ---@param formatString string
----@param formatValues LuaValue
----@return void
-function sb.setLogMap(key, formatString, formatValues) end
+---@param ... any -- format values
+function sb.setLogMap(key, formatString, ...) end
 
 --- Returns a human-readable string representation of the specified JSON value. If pretty is `true`, objects and arrays will have whitespace added for readability. ---
----@param value Json
+---@param value any
 ---@param pretty boolean
 ---@return string
 function sb.printJson(value, pretty) end
@@ -52,7 +47,7 @@ function sb.print(value) end
 
 --- Returns an interpolated `Vec2F` or `double` between the two specified values using a sin ease function. ---
 ---@param offset number
----@return Variant<Vec2F, double>
+---@return Vec2F | double
 function sb.interpolateSinEase(offset) end
 
 --- Replaces all tags in the specified string with the specified tag replacement values. ---
@@ -61,16 +56,16 @@ function sb.interpolateSinEase(offset) end
 function sb.replaceTags(string) end
 
 --- Returns the result of merging the contents of b on top of a. ---
----@param a Json
----@param b Json
----@return Json
+---@param a any
+---@param b any
+---@return any
 function sb.jsonMerge(a, b) end
 
 --- Attempts to extract the value in the specified content at the specified path, and returns the found value or the specified default if no such value exists. ---
----@param content Json
+---@param content any
 ---@param path string
----@param default Json
----@return Json
+---@param default any
+---@return any
 function sb.jsonQuery(content, path, default) end
 
 --- Returns a statically randomized 32-bit signed integer based on the given list of seed values. ---
@@ -102,8 +97,8 @@ function sb.staticRandomDoubleRange(min, max, hashValues) end
 ---@return RandomSource
 function sb.makeRandomSource(seed) end
 
---- Creates and returns a Lua UserData value which can be used as a Perlin noise source. The configuration for the `PerlinSource` should be a JSON object and can include the following keys: * `unsigned` __seed__ - Seed value used to initialize the source. * `String` __type__ - Type of noise to use. Valid types are "perlin", "billow" or "ridgedMulti". * `int` __octaves__ - Number of octaves of noise to use. Defaults to 1. * `double` __frequency__ - Defaults to 1.0. * `double` __amplitude__ - Defaults to 1.0. * `double` __bias__ - Defaults to 0.0. * `double` __alpha__ - Defaults to 2.0. * `double` __beta__ - Defaults to 2.0. * `double` __offset__ - Defaults to 1.0. * `double` __gain__ - Defaults to 2.0. The `PerlinSource` has only one method:
----@param config Json
+--- Creates and returns a Lua UserData value which can be used as a Perlin noise source. The configuration for the `PerlinSource` should be a JSON object and can include the following keys: * `unsigned` __seed__ - Seed value used to initialize the source. * `string` __type__ - Type of noise to use. Valid types are "perlin", "billow" or "ridgedMulti". * `int` __octaves__ - Number of octaves of noise to use. Defaults to 1. * `double` __frequency__ - Defaults to 1.0. * `double` __amplitude__ - Defaults to 1.0. * `double` __bias__ - Defaults to 0.0. * `double` __alpha__ - Defaults to 2.0. * `double` __beta__ - Defaults to 2.0. * `double` __offset__ - Defaults to 1.0. * `double` __gain__ - Defaults to 2.0. The `PerlinSource` has only one method:
+---@param config any
 ---@return PerlinSource
 function sb.makePerlinSource(config) end
 

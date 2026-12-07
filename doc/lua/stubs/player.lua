@@ -26,13 +26,13 @@ function player.isAdmin() end
 
 --- Returns the value assigned to the specified generic player property. If there is no value set, returns default. ---
 ---@param name string
----@param default Json
----@return Json
+---@param default any
+---@return any
 function player.getProperty(name, default) end
 
 --- Sets a generic player property to the specified value. ---
 ---@param name string
----@param value Json
+---@param value any
 ---@return void
 function player.setProperty(name, value) end
 
@@ -48,17 +48,17 @@ function player.removeScannedObject(name) end
 
 --- Triggers an interact action on the player as if they had initiated an interaction and the result had returned the specified interaction type and configuration. Can be used to e.g. open GUI windows normally triggered by player interaction with entities. ---
 ---@param interactionType string
----@param config Json
+---@param config any
 ---@param sourceEntityId EntityId
 ---@return void
 function player.interact(interactionType, config, sourceEntityId) end
 
 --- Returns a JSON object containing information about the player's current ship upgrades including "shipLevel", "maxFuel", "crewSize" and a list of "capabilities". ---
----@return Json
+---@return any
 function player.shipUpgrades() end
 
 --- Applies the specified ship upgrades to the player's ship. ---
----@param shipUpgrades Json
+---@param shipUpgrades any
 ---@return void
 function player.upgradeShip(shipUpgrades) end
 
@@ -103,11 +103,11 @@ function player.equipTech(tech) end
 function player.unequipTech(tech) end
 
 --- Returns a list of the techs currently available to the player. ---
----@return JsonArray
+---@return string[]
 function player.availableTechs() end
 
 --- Returns a list of the techs currently unlocked by the player. ---
----@return JsonArray
+---@return string[]
 function player.enabledTechs() end
 
 --- Returns the name of the tech the player has currently equipped in the specified slot, or `nil` if no tech is equipped in that slot. ---
@@ -161,12 +161,12 @@ function player.hasCountOfItem(item, exactMatch) end
 function player.consumeItem(item, consumePartial, exactMatch) end
 
 --- Returns a summary of all tags of all items in the player's inventory. Keys in the returned map are tag names and their corresponding values are the total count of items including that tag. ---
----@return Map<String, unsigned>
+---@return table<string, unsigned>
 function player.inventoryTags() end
 
 --- Returns a list of `ItemDescriptor`s for all items in the player's inventory that include the specified tag. ---
 ---@param tag string
----@return JsonArray
+---@return ItemDescriptor[]
 function player.itemsWithTag(tag) end
 
 --- Consumes items from the player's inventory that include the matching tag, up to the specified count of items. ---
@@ -177,20 +177,20 @@ function player.consumeTaggedItem(tag, count) end
 
 --- Returns `true` if the player's inventory contains at least one item which has the specified parameter set to the specified value. ---
 ---@param parameter string
----@param value Json
+---@param value any
 ---@return boolean
 function player.hasItemWithParameter(parameter, value) end
 
 --- Consumes items from the player's inventory that have the specified parameter set to the specified value, upt to the specified count of items. ---
 ---@param parameter string
----@param value Json
+---@param value any
 ---@param count unsigned
 ---@return void
 function player.consumeItemWithParameter(parameter, value, count) end
 
 --- Returns the first item in the player's inventory that has the specified parameter set to the specified value, or `nil` if no such item is found. ---
 ---@param parameter string
----@param value Json
+---@param value any
 ---@return ItemDescriptor
 function player.getItemWithParameter(parameter, value) end
 
@@ -202,12 +202,12 @@ function player.primaryHandItem() end
 ---@return ItemDescriptor
 function player.altHandItem() end
 
---- Returns a list of the tags on the currently equipped primary hand item, or `nil` if no item is equipped. ---
----@return JsonArray
+--- Returns a list of the tags on the currently equipped primary hand item, or an empty list if no item is equipped. ---
+---@return string[]
 function player.primaryHandItemTags() end
 
---- Returns a list of the tags on the currently equipped alt hand item, or `nil` if no item is equipped. ---
----@return JsonArray
+--- Returns a list of the tags on the currently equipped alt hand item, or an empty list if no item is equipped. ---
+---@return string[]
 function player.altHandItemTags() end
 
 --- Returns the contents of the specified essential slot, or `nil` if the slot is empty. Essential slot names are "beamaxe", "wiretool", "painttool" and "inspectiontool". ---
@@ -233,7 +233,7 @@ function player.equippedItem(slotName) end
 
 --- Sets the item in the specified equipment slot to the specified item. ---
 ---@param slotName string
----@param item Json
+---@param item any
 ---@return void
 function player.setEquippedItem(slotName, item) end
 
@@ -242,17 +242,17 @@ function player.setEquippedItem(slotName, item) end
 function player.swapSlotItem() end
 
 --- Sets the item in the player's swap (cursor) slot to the specified item. ---
----@param item Json
+---@param item any
 ---@return void
 function player.setSwapSlotItem(item) end
 
 --- Returns `true` if the player meets all of the prerequisites to start the specified quest and `false` otherwise. ---
----@param questDescriptor Json
+---@param questDescriptor any
 ---@return boolean
 function player.canStartQuest(questDescriptor) end
 
 --- Starts the specified quest, optionally using the specified server Uuid and world id, and returns the quest id of the started quest. ---
----@param questDescriptor Json
+---@param questDescriptor any
 ---@param serverUuid string
 ---@param worldId string
 ---@return QuestId
@@ -279,19 +279,19 @@ function player.hasActiveQuest(questId) end
 function player.hasCompletedQuest(questId) end
 
 --- If the player's currently tracked quest has an associated world, returns the id of that world. ---
----@return Maybe<WorldId>
+---@return WorldId?
 function player.currentQuestWorld() end
 
 --- Returns a list of world ids for worlds relevant to the player's current quests, along with a boolean indicating whether that quest is tracked. ---
----@return List<pair<WorldId, bool>>
+---@return [WorldId, bool][]
 function player.questWorlds() end
 
 --- If the player's currently tracked quest has an associated location (CelestialCoordinate, system orbit, UUID, or system position) returns that location. ---
----@return Maybe<Json>
+---@return { system: Vec3I, location: any }?
 function player.currentQuestLocation() end
 
 --- Returns a list of locations for worlds relevant to the player's current quests, along with a boolean indicating whether that quest is tracked. ---
----@return List<pair<Json, bool>>
+---@return table<integer, [{ system: Vec3I, location: any }, boolean]>
 function player.questLocations() end
 
 --- Adds the specified mission to the player's list of available missions. ---
@@ -310,20 +310,20 @@ function player.completeMission(missionName) end
 function player.hasCompletedMission(missionName) end
 
 --- Triggers the specified radio message for the player, either immediately or with the specified delay. ---
----@param messageConfig Json
+---@param messageConfig any
 ---@param delay number
 ---@return void
 function player.radioMessage(messageConfig, delay) end
 
---- Returns a `String` representation of the world id of the player's current world. ---
+--- Returns a `string` representation of the world id of the player's current world. ---
 ---@return string
 function player.worldId() end
 
---- Returns a `String` representation of the player's Uuid on the server. ---
+--- Returns a `string` representation of the player's Uuid on the server. ---
 ---@return string
 function player.serverUuid() end
 
---- Returns a `String` representation of the world id of the player's ship world. ---
+--- Returns a `string` representation of the world id of the player's ship world. ---
 ---@return string
 function player.ownShipWorldId() end
 
@@ -370,73 +370,73 @@ function player.canDeploy() end
 function player.isDeployed() end
 
 --- Displays a confirmation dialog to the player with the specified dialog configuration and returns an `RpcPromise` which can be used to retrieve the player's response to that dialog. ---
----@param dialogConfig Json
----@return RpcPromise
+---@param dialogConfig table<string, any>
+---@return RpcPromise<any>
 function player.confirm(dialogConfig) end
 
 --- Triggers the specified cinematic to be displayed for the player. If unique is `true` the cinematic will only be shown to that player once. ---
----@param cinematic Json
+---@param cinematic any
 ---@param unique boolean
 ---@return void
 function player.playCinematic(cinematic, unique) end
 
 --- Triggers the specified event on the player with the specified fields. Used to record data e.g. for achievements. ---
 ---@param event string
----@param fields Json
+---@param fields any
 ---@return void
 function player.recordEvent(event, fields) end
 
 --- Returns whether the player has a bookmark for the specified celestial coordinate. ---
----@param coordinate Json
+---@param coordinate any
 ---@return boolean
 function player.worldHasOrbitBookmark(coordinate) end
 
 --- Returns a list of orbit bookmarks with their system coordinates. ---
----@return List<pair<Vec3I, Json>>
+---@return table<integer, [Vec3I, table<string, any>]>
 function player.orbitBookmarks() end
 
 --- Returns a list of orbit bookmarks in the specified system. ---
----@param systemCoordinate Json
----@return List<Json>
+---@param systemCoordinate any
+---@return table<string, any>[]
 function player.systemBookmarks(systemCoordinate) end
 
 --- Adds the specified bookmark to the player's bookmark list and returns `true` if the bookmark was successfully added (and was not already known) and `false` otherwise. ---
----@param systemCoordinate Json
----@param bookmarkConfig Json
+---@param systemCoordinate any
+---@param bookmarkConfig any
 ---@return boolean
 function player.addOrbitBookmark(systemCoordinate, bookmarkConfig) end
 
 --- Removes the specified bookmark from the player's bookmark list and returns `true` if the bookmark was successfully removed and `false` otherwise. ---
----@param systemCoordinate Json
----@param bookmarkConfig Json
+---@param systemCoordinate any
+---@param bookmarkConfig any
 ---@return boolean
 function player.removeOrbitBookmark(systemCoordinate, bookmarkConfig) end
 
 --- Lists all of the player's teleport bookmarks. ---
----@return List<Json>
+---@return table<string, any>[]
 function player.teleportBookmarks() end
 
 --- Adds the specified bookmark to the player's bookmark list and returns `true` if the bookmark was successfully added (and was not already known) and `false` otherwise. ---
----@param bookmarkConfig Json
+---@param bookmarkConfig any
 ---@return boolean
 function player.addTeleportBookmark(bookmarkConfig) end
 
 --- Removes the specified teleport bookmark. ---
----@param bookmarkConfig Json
+---@param bookmarkConfig any
 ---@return boolean
 function player.removeTeleportBoookmark(bookmarkConfig) end
 
 --- Returns whether the player has previously visited the specified coordinate. ---
----@param coordinate Json
+---@param coordinate any
 ---@return boolean
 function player.isMapped(coordinate) end
 
 --- Returns uuid, type, and orbits for all system objects in the specified system; ---
----@param systemCoordinate Json
----@return Json
+---@param systemCoordinate any
+---@return any
 function player.mappedObjects(systemCoordinate) end
 
 --- Returns a list of names of the collectables the player has unlocked in the specified collection. ---
 ---@param collectionName string
----@return List<String>
+---@return string[]
 function player.collectables(collectionName) end
