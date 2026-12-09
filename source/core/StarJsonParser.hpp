@@ -581,14 +581,7 @@ public:
       indent();
     }
 
-    write('"');
-    char32_t c = *s;
-    while (c && len) {
-      write(c);
-      c = *++s;
-      --len;
-    }
-    write('"');
+    writeQuoted(s, len);
     if (m_pretty)
       write(' ');
   }
@@ -617,7 +610,11 @@ public:
 
   void putString(char32_t const* s, size_t len) {
     startValue();
+    writeQuoted(s, len);
+  }
 
+  // Object keys go through here too, so they are escaped like string values.
+  void writeQuoted(char32_t const* s, size_t len) {
     write('"');
     char32_t c = *s;
     while (len > 0) {

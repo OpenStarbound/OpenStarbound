@@ -701,3 +701,15 @@ TEST(JsonTest, MergeQuery) {
   testIdentical("fiz");
   testIdentical("nothing");
 }
+
+TEST(JsonTest, ObjectKeysAreEscaped) {
+  String key = "\":true,\"a\":12,\"junk";
+  for (int pretty : {0, 2}) {
+    Json obj = JsonObject{{key, true}, {"line\nbreak\\", 1}, {String("nul\0key", 7), 2}};
+    Json parsed = Json::parse(obj.repr(pretty));
+
+    EXPECT_EQ(parsed, obj);
+    EXPECT_EQ(parsed.toObject().size(), 3u);
+    EXPECT_EQ(parsed.get(key), Json(true));
+  }
+}
