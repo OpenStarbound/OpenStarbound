@@ -3,13 +3,13 @@
 ---require("/scripts/messageutil.lua")
 
 --- Simple utility functions for handling messages
----@param fun fun(...): any
----@return fun(messageName: string, isLocal: boolean, ...): any
+---@param fun(messageName: string, isLocal: boolean, ...): any
+---@return fun fun(...): any
 function simpleHandler(fun) end
 
 --- A message handler that only calls the given function if the message is local.
----@param fun fun(...): any
----@return fun(messageName: string, isLocal: boolean, ...): any
+---@param fun(messageName: string, isLocal: boolean, ...): any
+---@return fun fun(...): any
 function localHandler(fun) end
 
 
