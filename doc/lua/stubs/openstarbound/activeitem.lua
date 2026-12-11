@@ -42,8 +42,8 @@ function activeItem.cooldownTime() end
 
 --- Returns the value of the fireable parameter **name** from the item's configuration, or **default** when the parameter is not defined. ---
 ---@param name string
----@param default any
----@return any
+---@param default JsonValue
+---@return JsonValue
 function activeItem.fireableParam(name, default) end
 
 --- Returns whether the item can currently begin firing. ---

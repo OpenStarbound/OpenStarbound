@@ -6,13 +6,13 @@ status = {}
 
 --- Returns the value assigned to the specified status property. If there is no value set, returns default. ---
 ---@param name string
----@param default any
----@return any
+---@param default JsonValue
+---@return JsonValue
 function status.statusProperty(name, default) end
 
 --- Sets a status property to the specified value. ---
 ---@param name string
----@param value any
+---@param value JsonValue
 ---@return void
 function status.setStatusProperty(name, value) end
 

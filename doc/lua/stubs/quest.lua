@@ -34,11 +34,11 @@ function quest.templateId() end
 function quest.seed() end
 
 --- Returns the quest descriptor including parameters. ---
----@return any
+---@return JsonValue
 function quest.questDescriptor() end
 
 --- Returns the quest arc descriptor. ---
----@return any
+---@return JsonValue
 function quest.questArcDescriptor() end
 
 --- Returns the quest arc position. (?) ---
@@ -59,7 +59,7 @@ function quest.parameters() end
 
 --- Sets a quest parameter. ---
 ---@param name string
----@param value any
+---@param value JsonValue
 ---@return void
 function quest.setParameter(name, value) end
 

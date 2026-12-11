@@ -5,7 +5,7 @@
 npc = {}
 
 --- Sets the specific humanoid identity of the npc. Implicitly calls `npc.refreshHumanoidParameters()` if species or imagePath is changed. ---
----@param humanoidIdentity any
+---@param humanoidIdentity JsonValue
 ---@return void
 function npc.setHumanoidIdentity(humanoidIdentity) end
 
@@ -37,22 +37,22 @@ function npc.refreshHumanoidParameters() end
 function npc.setHumanoidParameter(key) end
 
 --- Replaces the current table of humanoid parameters that overwrite values in the humanoid config. ---
----@param parameters table<string, any>
+---@param parameters table<string, JsonValue>
 ---@return void
 function npc.setHumanoidParameters(parameters) end
 
 --- Gets a humanoid parameter. ---
 ---@param key string
----@return any?
+---@return JsonValue?
 function npc.getHumanoidParameter(key) end
 
 --- Gets a table of all the humanoid parameters. ---
----@return table<string, any>
+---@return table<string, JsonValue>
 function npc.getHumanoidParameters() end
 
 --- Gets the active humanoid config. If withOverrides is true, returns it with the overrides applied by armor. The humanoid config controls how a the npc is animated, as well as their movement properties. ---
 ---@param withOverrides boolean
----@return table<string, any>
+---@return table<string, JsonValue>
 function npc.humanoidConfig(withOverrides) end
 
 --- Sets the npc's species. Must be a valid species. Implicitly calls `npc.refreshHumanoidParameters()` if species is changed. ---

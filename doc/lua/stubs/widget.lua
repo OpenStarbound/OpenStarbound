@@ -61,12 +61,12 @@ function widget.blur(widgetName) end
 
 --- Returns the arbitrary data value set for the widget. ---
 ---@param widgetName string
----@return any
+---@return JsonValue
 function widget.getData(widgetName) end
 
 --- Sets arbitrary data for the widget. ---
 ---@param widgetName string
----@param data any
+---@param data JsonValue
 ---@return void
 function widget.setData(widgetName, data) end
 
@@ -83,7 +83,7 @@ function widget.inMember(widgetName, screenPosition) end
 
 --- Creates a new child widget with the specified config and adds it to the specified widget, optionally with the specified name. ---
 ---@param widgetName string
----@param childConfig any
+---@param childConfig JsonValue
 ---@param childName string
 ---@return void
 function widget.addChild(widgetName, childConfig, childName) end
@@ -148,13 +148,13 @@ function widget.setButtonImage(widgetName, baseImage) end
 
 --- Sets the full image set of a ButtonWidget. ``` { base = "image.png", hover = "image.png", pressed = "image.png", disabled = "image.png", } ``` ---
 ---@param widgetName string
----@param imageSet any
+---@param imageSet JsonValue
 ---@return void
 function widget.setButtonImages(widgetName, imageSet) end
 
 --- Similar to widget.setButtonImages, but sets the images used for the checked state of a checkable ButtonWidget. ---
 ---@param widgetName string
----@param imageSet any
+---@param imageSet JsonValue
 ---@return void
 function widget.setButtonCheckedImages(widgetName, imageSet) end
 
@@ -281,7 +281,7 @@ function widget.itemSlotItem(widgetName) end
 
 --- Sets the item in the specified item slot widget. ---
 ---@param widgetName string
----@param itemDescriptor any
+---@param itemDescriptor JsonValue
 ---@return void
 function widget.setItemSlotItem(widgetName, itemDescriptor) end
 
@@ -374,8 +374,8 @@ function drawTriangles(triangles, color) end
 
 --- Draws text on the canvas. textPositioning is in the format: ```lua { position = {0, 0} horizontalAnchor = "left", -- left, mid, right verticalAnchor = "top", -- top, mid, bottom wrapWidth = nil -- wrap width in pixels or nil } ```
 ---@param text string
----@param textPositioning any
----@param fontSize unsigned
+---@param textPositioning JsonValue
+---@param fontSize number
 ---@param color Color
 ---@param lineSpacing number
 ---@param directives string

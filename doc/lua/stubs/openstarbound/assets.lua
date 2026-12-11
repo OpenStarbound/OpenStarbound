@@ -17,7 +17,7 @@ function assets.scan(a, b) end
 
 --- Returns the JSON contents of a JSON asset file. Similar to `root.assetJson`. --- #### `string`? assets.origin(`string` path) Returns the sourcePath for the specified asset or `nil` if the asset doesn't exist. Similar to `root.assetOrigin`. ---
 ---@param path string
----@return any
+---@return JsonValue
 function assets.json(path) end
 
 --- Returns the raw contents of the specified asset file as a string. Similar to `root.assetData`. ---
@@ -32,7 +32,7 @@ function assets.image(path) end
 
 --- Returns the frame data of the specified image asset. Similar to `root.assetFrames`. ---
 ---@param path string
----@return any
+---@return JsonValue
 function assets.frames(path) end
 
 --- Returns true if the asset under the specified path exists. ---
@@ -57,7 +57,7 @@ function assets.patch(path, patchPath) end
 ---@return boolean
 function assets.erase(path) end
 
---- If withMetadata is false or unspecified, returns a list of the paths of all asset sources relative to the game executables. If withMetadata is true, returns a map of all asset source paths to the contents of their metadatas or an empty table if the source has no metadata. --- #### `table<string, any>?` assets.sourceMetadata(`string` sourcePath) Returns the metadata of the specified sourcePath, an empty table if the sourcePath lacks a metadata, or `nil` if it doesn't exist.
+--- If withMetadata is false or unspecified, returns a list of the paths of all asset sources relative to the game executables. If withMetadata is true, returns a map of all asset source paths to the contents of their metadatas or an empty table if the source has no metadata. --- #### `table<string, JsonValue>?` assets.sourceMetadata(`string` sourcePath) Returns the metadata of the specified sourcePath, an empty table if the sourcePath lacks a metadata, or `nil` if it doesn't exist.
 ---@param withMetadata boolean
 ---@return LuaTable
 function assets.sourcePaths(withMetadata) end

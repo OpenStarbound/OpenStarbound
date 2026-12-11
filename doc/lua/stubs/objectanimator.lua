@@ -6,8 +6,8 @@ objectAnimator = {}
 
 --- Returns the value for the specified object parameter. If there is no value set, returns the default. ---
 ---@param parameter string
----@param default any
----@return any
+---@param default JsonValue
+---@return JsonValue
 function objectAnimator.getParameter(parameter, default) end
 
 --- Returns the object's facing direction. This will be 1 for right or -1 for left. ---

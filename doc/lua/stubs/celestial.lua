@@ -111,7 +111,7 @@ function celestial.objectType(uuid) end
 
 --- Returns the parameters for the specified object. ---
 ---@param uuid Uuid
----@return any
+---@return JsonValue
 function celestial.objectParameters(uuid) end
 
 --- Returns the warp action world ID for the specified object. ---
@@ -121,7 +121,7 @@ function celestial.objectWarpActionWorld(uuid) end
 
 --- Returns the orbit of the specified object, if any. ---
 ---@param uuid Uuid
----@return any
+---@return JsonValue?
 function celestial.objectOrbit(uuid) end
 
 --- Returns the position of the specified object, if any. ---
@@ -131,14 +131,14 @@ function celestial.objectPosition(uuid) end
 
 --- Returns the configuration of the specified object type. ---
 ---@param typeName string
----@return any
+---@return JsonValue
 function celestial.objectTypeConfig(typeName) end
 
 --- Spawns an object of typeName at position. Optionally with the specified UUID and parameters. If no position is specified, one is automatically chosen in a spawnable range. Objects are limited to be spawned outside a distance of  `/systemworld.config:clientSpawnObjectPadding` from any planet surface (including moons), star surface, planetary orbit (including moons), or permanent objects orbits, and at most within `clientSpawnObjectPadding` from the outermost orbit. ---
 ---@param typeName string
 ---@param position Vec2F
 ---@param uuid Uuid
----@param parameters any
+---@param parameters JsonValue
 ---@return Uuid
 function celestial.systemSpawnObject(typeName, position, uuid, parameters) end
 

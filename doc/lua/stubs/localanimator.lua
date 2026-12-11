@@ -27,8 +27,9 @@ function localAnimator.addDrawable(drawable, renderLayer) end
 ---@return void
 function localAnimator.clearDrawables() end
 
+--- TODO: Define light source configuration object. ---
 --- Adds the specified light source to the animator's list of light sources to be rendered. Light sources set in this way are retained between script ticks and must be cleared manually using localAnimator.clearLightSources(). The configuration object for the light source accepts the following keys: * `Vec2F` __position__ * `Color` __color__ * [`bool` __pointLight__] * [`float` __pointBeam__] * [`float` __beamAngle__] * [`float` __beamAmbience__] ---
----@param lightSource any
+---@param lightSource JsonValue
 ---@return void
 function localAnimator.addLightSource(lightSource) end
 

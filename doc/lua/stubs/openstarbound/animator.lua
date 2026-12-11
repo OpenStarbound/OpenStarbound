@@ -40,13 +40,13 @@ function animator.setLocalTag(tagName, tagValue) end
 ---@param propertyName string
 ---@param state string?
 ---@param frame int?
----@return any
+---@return JsonValue
 function animator.animationStateProperty(stateType, propertyName, state, frame) end
 
 --- Returns the value of the specified property of the next frame for a state type. ---
 ---@param stateType string
 ---@param propertyName string
----@return any
+---@return JsonValue
 function animator.animationStateNextProperty(stateType, propertyName) end
 
 --- Returns an animation part property without applying any transformations. If **stateType**, **state**, and **frame** are supplied, the value for that specific state and frame is returned, even if that state is not active.
@@ -55,13 +55,13 @@ function animator.animationStateNextProperty(stateType, propertyName) end
 ---@param stateType string?
 ---@param state string?
 ---@param frame int?
----@return any
+---@return JsonValue
 function animator.partProperty(partName, propertyName, stateType, state, frame) end
 
 --- Returns an animation part property of the next frame without applying any transformations. ---
 ---@param partName string
 ---@param propertyName string
----@return any
+---@return JsonValue
 function animator.partNextProperty(partName, propertyName) end
 
 --- Sets an animation state. If startNew is true, restart the animation loop if it's already active. Returns whether the state was set. If reverse is true, the animation will play backwards, starting at the final frame and decrementing towards the first.

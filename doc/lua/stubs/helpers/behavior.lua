@@ -27,13 +27,13 @@ Blackboard = {}
 --- Returns the value of the specified type stored under the key. ---
 ---@param type NodeParameterType
 ---@param key string
----@return any
+---@return JsonValue
 function Blackboard:get(type, key) end
 
 --- Stores the value of the specified type under the key. ---
 ---@param type NodeParameterType
 ---@param key string
----@param value any
+---@param value JsonValue
 function Blackboard:set(type, key, value) end
 
 ---@param key string

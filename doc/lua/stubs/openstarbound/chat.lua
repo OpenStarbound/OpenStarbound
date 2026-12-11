@@ -8,7 +8,7 @@ chat = {}
 ---@param message string
 ---@param modeName string
 ---@param speak boolean
----@param data any
+---@param data JsonValue
 ---@return number
 function chat.send(message, modeName, speak, data) end
 
@@ -19,7 +19,7 @@ function chat.command(command) end
 
 --- Adds the specified message to the chat log. The following keys are available in the `config` JSON object: - `string` __mode__ - The mode of the message. Can be one of the followgin: - `"Broadcast"` - `"Local"` - `"Party"` - `"Whisper"` - `"CommandResult"` - `"RadioMessage"` - `"World"` - `string` __channelName__ - The name of the channel to send the message to. - `string` __fromNick__ - The name of the sender of the message. - `string` __portrait__ - message portrait. - `bool` __showPane__ - If false, the chat pane will not be triggered. ---
 ---@param text string
----@param config any
+---@param config JsonValue
 ---@return void
 function chat.addMessage(text, config) end
 
@@ -37,5 +37,5 @@ function chat.setInput(text, moveCursor) end
 ---@return void
 function chat.clear() end
 
----@return any ...
+---@return JsonValue ...
 function chat.parseArguments() end

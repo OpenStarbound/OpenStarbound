@@ -18,7 +18,7 @@ function npc.species() end
 function npc.gender() end
 
 --- Returns the specific humanoid identity of the npc, containing information such as hair style and idle pose. ---
----@return any
+---@return JsonValue
 function npc.humanoidIdentity() end
 
 --- Returns the npc type of the npc. ---
@@ -53,7 +53,7 @@ function npc.maxEnergy() end
 --- Makes the npc say a string. Optionally pass in tags to replace text tags. Optionally give config options for the chat message. Returns whether the chat message was successfully added. Available options: ``` { drawBorder = true, fontSize = 8, color = {255, 255, 255}, sound = "/sfx/humanoid/avian_chatter_male1.ogg" } ``` ---
 ---@param line string
 ---@param tags table<string, string>
----@param config any
+---@param config JsonValue
 ---@return boolean
 function npc.say(line, tags, config) end
 
@@ -61,7 +61,7 @@ function npc.say(line, tags, config) end
 ---@param line string
 ---@param portrait string
 ---@param tags table<string, string>
----@param config any
+---@param config JsonValue
 ---@return boolean
 function npc.sayPortrait(line, portrait, tags, config) end
 
@@ -99,7 +99,7 @@ function npc.isLounging() end
 function npc.loungingIn() end
 
 --- Sets the list of quests the NPC will offer. ---
----@param quests? (string | table<string, any>)[]
+---@param quests? (string | table<string, JsonValue>)[]
 ---@return void
 function npc.setOfferedQuests(quests) end
 

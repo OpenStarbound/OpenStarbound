@@ -36,7 +36,7 @@ function widget.setSliderRange(widgetName, minimum, maximum, step) end
 
 --- Sets the full image set of a ImageStretchWidget. ```lua { ["begin"] = "image.png", ["inner"] = "image.png", ["end"] = "image.png" } ``` --- ### FlowLayout helpers
 ---@param widgetName string
----@param imageStretchSet any
+---@param imageStretchSet JsonValue
 ---@return void
 function widget.setImageStretchSet(widgetName, imageStretchSet) end
 

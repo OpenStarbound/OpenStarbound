@@ -19,7 +19,7 @@ function animator.animationState(stateType) end
 --- Returns the value of the specified property for a state type. ---
 ---@param stateType string
 ---@param propertyName string
----@return any
+---@return JsonValue
 function animator.animationStateProperty(stateType, propertyName) end
 
 --- Sets a global animator tag. A global tag replaces any tag <tagName> with the specified tagValue across all animation parts. ---
@@ -118,7 +118,7 @@ function animator.setParticleEmitterEmissionRate(emitterName, emissionRate) end
 
 --- Sets the amount of each particle the emitter will emit when using burstParticleEmitter. ---
 ---@param emitterName string
----@param burstCount unsigned
+---@param burstCount number
 ---@return void
 function animator.setParticleEmitterBurstCount(emitterName, burstCount) end
 
@@ -216,7 +216,7 @@ function animator.partPoly(partName, propertyName) end
 --- Returns an animation part property without applying any transformations. ---
 ---@param partName string
 ---@param propertyName string
----@return any
+---@return JsonValue
 function animator.partProperty(partName, propertyName) end
 
 --- Applies the specified part's transformation on the given point. ---

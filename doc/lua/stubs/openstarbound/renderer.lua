@@ -17,20 +17,20 @@ function renderer.setPostProcessGroupEnabled(group, enabled, save) end
 function renderer.postProcessGroupEnabled(group) end
 
 --- Returns every post process group. Identical to grabbing them from client.config with root.assetJson. ---
----@return any
+---@return JsonValue
 function renderer.postProcessGroups() end
 
 --- Sets the specified scriptable parameter of the specified shader effect to the provided value. This is accessed from the shader as a uniform and must be defined in the effect's configuration. ---
 ---@param effectName string
 ---@param parameterName string
----@param value any
----@return any
+---@param value JsonValue
+---@return JsonValue
 function renderer.setEffectParameter(effectName, parameterName, value) end
 
 --- Returns the specified scriptable parameter of the specified shader effect.
 ---@param effectName string
 ---@param parameterName string
----@return any
+---@return JsonValue
 function renderer.getEffectParameter(effectName, parameterName) end
 
 --- Returns how many game updates have run since the last frame was rendered. Values above zero mean the client is skipping frames to keep up with the update rate. ---

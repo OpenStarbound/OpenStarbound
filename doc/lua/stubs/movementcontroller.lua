@@ -9,7 +9,7 @@ mcontroller = {}
 function mcontroller.parameters() end
 
 --- Applies the given parameters to the movement controller. The provided parameters are merged into the current movement parameters. ---
----@param parameters any
+---@param parameters MovementParameters
 ---@return void
 function mcontroller.applyParameters(parameters) end
 

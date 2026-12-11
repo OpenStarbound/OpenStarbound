@@ -57,7 +57,7 @@ function pane.show() end
 function pane.hide() end
 
 --- In vanilla Starbound this function returns nothing. OpenStarbound now returns widget callbacks for the newly created widget, allowing scripts to immediately operate on it without a separate `widget` lookup. ---
----@param config any
+---@param config JsonValue
 ---@param widgetName string
 ---@return LuaCallbacks
 function pane.addWidget(config, widgetName) end

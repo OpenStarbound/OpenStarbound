@@ -61,7 +61,7 @@ function item.rarityString() end
 function item.price() end
 
 --- Returns the item fuel amount. ---
----@return unsigned
+---@return number
 function item.fuelAmount() end
 
 --- Returns a list of the item's icon drawables. ---
@@ -106,5 +106,5 @@ function item.learnBlueprintsOnPickup() end
 function item.hasItemTag(itemTag) end
 
 --- Returns a list of quests acquired on picking up this item.
----@return table<string, any>[]
+---@return table<string, JsonValue>[]
 function item.pickupQuestTemplates() end

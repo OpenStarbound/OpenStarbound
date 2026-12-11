@@ -3,14 +3,14 @@
 --- Global functions and variables
 
 --- Creates an empty JSON array, or marks an existing table to be serialized as a JSON array.
----@overload fun(value?: nil): any[]
+---@overload fun(value?: nil): JsonValue[]
 ---@generic T: table
 ---@param value T
 ---@return T
 function jarray(value) end
 
 --- Creates an empty JSON object, or marks an existing table to be serialized as a JSON object.
----@overload fun(value?: nil): table<string, any>
+---@overload fun(value?: nil): table<string, JsonValue>
 ---@generic T: table
 ---@param value T
 ---@return T

@@ -12,8 +12,8 @@
 ---@field [2] number Y coordinate
 
 ---@class Vec2U
----@field [1] number X coordinate (unsigned)
----@field [2] number Y coordinate (unsigned)
+---@field [1] number X coordinate (number)
+---@field [2] number Y coordinate (number)
 
 ---@class Vec3I
 ---@field [1] number X coordinate
@@ -33,10 +33,10 @@
 ---@field [4] number Y max
 
 ---@class RectU
----@field [1] number X min (unsigned)
----@field [2] number Y min (unsigned)
----@field [3] number X max (unsigned)
----@field [4] number Y max (unsigned)
+---@field [1] number X min (number)
+---@field [2] number Y min (number)
+---@field [3] number X max (number)
+---@field [4] number Y max (number)
 
 
 ---@class PolyF
@@ -87,7 +87,7 @@
 ---@class ItemDescriptor
 ---@field name string Item name
 ---@field count number Item count
----@field parameters table Item parameters
+---@field parameters JsonValue Item parameters
 
 ---@class BagSlot
 ---@field bagName string
@@ -159,6 +159,9 @@
 ---@field armOffset Vec2F
 
 --- Collection types
+
+--- A Lua value that can be serialized as JSON.
+---@alias JsonValue nil | boolean | number | string | JsonValue[] | table<string | number, JsonValue>
 
 ---@alias CollisionSet string[]
 

@@ -39,7 +39,7 @@ function root.assetSourcePaths(withMetadata) end
 
 --- Returns the metadata of an asset source. ---
 ---@param path string
----@return table<string, any>?
+---@return table<string, JsonValue>?
 function root.assetSourceMetadata(path) end
 
 --- Returns an image. ---
@@ -49,7 +49,7 @@ function root.assetImage(image) end
 
 --- Returns an array containing a `file` (the frames file used for the image) and `frames` (the frame data of the image). ---
 ---@param imagePath string
----@return any
+---@return JsonValue
 function root.assetFrames(imagePath) end
 
 --- Returns a list of asset sources which patch the specified asset and the paths to those patches. ---
@@ -59,28 +59,28 @@ function root.assetPatches(asset) end
 
 --- Gets a configuration value in `/storage/starbound.config`. ---
 ---@param key string
----@return any
+---@return JsonValue
 function root.getConfiguration(key) end
 
 --- Gets a configuration value in `/storage/starbound.config` by path. *Both getters will error if you try to get `title`, as that can contain the player's saved server login.* ---
 ---@param path string
----@return any
+---@return JsonValue
 function root.getConfigurationPath(path) end
 
 --- Sets a configuration value in `/storage/starbound.config`. ---
 ---@param key string
----@param value any
----@return any
+---@param value JsonValue
+---@return JsonValue
 function root.setConfiguration(key, value) end
 
 --- Sets a configuration value in `/storage/starbound.config` by path. *Both setters will error if you try to set `safeScripts`, as that can break Starbound's sandbox.* ---
 ---@param path string
----@param value any
----@return any
+---@param value JsonValue
+---@return JsonValue
 function root.setConfigurationPath(path, value) end
 
 --- Returns all recipes. ---
----@return table<string, any>[]
+---@return table<string, JsonValue>[]
 function root.allRecipes() end
 
 --- Returns the asset file path for the specified item. ---
@@ -90,16 +90,16 @@ function root.itemFile(itemName) end
 
 --- Returns the config for the species. ---
 ---@param species string
----@return table<string, any>
+---@return table<string, JsonValue>
 function root.speciesConfig(species) end
 
 --- Generates a random humanoid identity for the given species. Optionally supply a seed and or predetermined gender. Additionaly supplies a humanoidParameters object, as well as an object of the clothing that would be chosen with those choices humanoidParameters will have the `choices` value set to an array of the indexes of the choices made. ---
 ---@param species string
 ---@param seed uint64_t?
 ---@param gender string?
----@return any
----@return table<string, any>
----@return table<string, any>
+---@return JsonValue
+---@return table<string, JsonValue>
+---@return table<string, JsonValue>
 function root.generateHumanoidIdentity(species, seed, gender) end
 
 --- Generates a the identity for the given choices on the character creation screen for the given species. Additionaly supplies a humanoidParameters object, as well as an object of the clothing that would be chosen with those choices humanoidParameters will have the `choices` value set to an array of the indexes of the choices made. Additional arguments **ext** are not used by the retail character creation, but will be passed to a species' character creation script if it is defined. ---
@@ -116,12 +116,12 @@ function root.generateHumanoidIdentity(species, seed, gender) end
 ---@param pantsColor size_t
 ---@param personality size_t
 ---@param ... LuaValue
----@return any
----@return table<string, any>
----@return table<string, any>
+---@return JsonValue
+---@return table<string, JsonValue>
+---@return table<string, JsonValue>
 function root.createHumanoid(name, speciesChoice, genderChoice, bodyColorChoice, alty, hairChoice, heady, shirtChoice, shirtColor, pantsChoice, pantsColor, personality, ...) end
 
 --- Returns the config for the status effect.
 ---@param effect string
----@return table<string, any>
+---@return table<string, JsonValue>
 function root.effectConfig(effect) end

@@ -5,11 +5,11 @@
 player = {}
 
 --- Serializes the player to JSON the same way Starbound does for disk storage and returns it. ---
----@return any
+---@return JsonValue
 function player.save() end
 
 --- Reloads the player from a JSON **save**. This will reset active ScriptPanes and scripts running on the player. ---
----@param save any
+---@param save JsonValue
 ---@return void
 function player.load(save) end
 
@@ -41,22 +41,22 @@ function player.refreshHumanoidParameters() end
 function player.setHumanoidParameter(key) end
 
 --- Replaces the current table of humanoid parameters that overwrite values in the humanoid config. ---
----@param parameters table<string, any>
+---@param parameters table<string, JsonValue>
 ---@return void
 function player.setHumanoidParameters(parameters) end
 
 --- Gets a humanoid parameter. ---
 ---@param key string
----@return any?
+---@return JsonValue?
 function player.getHumanoidParameter(key) end
 
 --- Gets a table of all the humanoid parameters. ---
----@return table<string, any>
+---@return table<string, JsonValue>
 function player.getHumanoidParameters() end
 
 --- Gets the active humanoid config. If withOverrides is true, returns it with the overrides applied by armor. The humanoid config controls how the player is animated, as well as their movement properties. ---
 ---@param withOverrides boolean
----@return table<string, any>
+---@return table<string, JsonValue>
 function player.humanoidConfig(withOverrides) end
 
 --- Sets the player's species. Must be a valid species. Implicitly calls `player.refreshHumanoidParameters()` if species is changed. ---
@@ -241,16 +241,16 @@ function player.armorVisible(slotName) end
 function player.setArmorVisible(slotName, visible) end
 
 --- Returns the player's active action bar. ---
----@return unsigned
+---@return number
 function player.actionBarGroup() end
 
 --- Sets the player's active action bar. ---
----@param barId unsigned
+---@param barId number
 ---@return void
 function player.setActionBarGroup(barId) end
 
 --- Returns the player's selected action bar slot. ---
----@return unsigned | EssentialItem
+---@return number | EssentialItem
 function player.selectedActionBarSlot() end
 
 --- Sets the player's selected action bar slot. ---
@@ -268,11 +268,11 @@ function player.setDamageTeam(team) end
 function player.say(line) end
 
 --- Returns the specific humanoid identity of the player, containing information such as hair style and idle pose. ---
----@return any
+---@return JsonValue
 function player.humanoidIdentity() end
 
 --- Sets the specific humanoid identity of the player. Implicitly calls `player.refreshHumanoidParameters()` if species or imagePath is changed. ---
----@param humanoidIdentity any
+---@param humanoidIdentity JsonValue
 ---@return void
 function player.setHumanoidIdentity(humanoidIdentity) end
 
@@ -321,7 +321,7 @@ function player.interactRadius() end
 function player.setInteractRadius(interactRadius) end
 
 --- Returns all the recipes the player can craft with their currently held items and currencies. ---
----@return table<string, any>[]
+---@return table<string, JsonValue>[]
 function player.availableRecipes() end
 
 --- Returns the player's current movement state. idle<br> walk<br> run<br> jump<br> fall<br> swim<br> swimIdle<br> lounge<br> crouch<br> teleportIn<br> teleportOut<br> ---
@@ -379,7 +379,7 @@ function player.callQuest(questId, functionName, ...) end
 function player.canTurnInQuest(questId) end
 
 --- Returns the current quest as JSON, or `nil` if no quest is active. ---
----@return any?
+---@return JsonValue?
 function player.currentQuest() end
 
 --- Returns the current quest ID, or `nil` if no quest is active. ---
@@ -401,7 +401,7 @@ function player.nametag() end
 
 --- Returns quest information as JSON. ---
 ---@param questId string
----@return any
+---@return JsonValue
 function player.quest(questId) end
 
 --- Returns a list of all quest IDs the player has. ---
@@ -410,7 +410,7 @@ function player.questIds() end
 
 --- Returns the objectives for the specified quest. ---
 ---@param questId string
----@return any
+---@return JsonValue
 function player.questObjectives(questId) end
 
 --- Returns the portrait for the specified quest. ---
@@ -424,7 +424,7 @@ function player.questPortrait(questId) end
 function player.questState(questId) end
 
 --- Removes a teleport bookmark. Returns `true` if successful. ---
----@param bookmarkConfig any
+---@param bookmarkConfig JsonValue
 ---@return Bool
 function player.removeTeleportBookmark(bookmarkConfig) end
 
@@ -434,7 +434,7 @@ function player.serverQuestIds() end
 
 --- Sets an animation parameter for the player's humanoid animator. ---
 ---@param parameterName string
----@param value any
+---@param value JsonValue
 ---@return void
 function player.setAnimationParameter(parameterName, value) end
 

@@ -14,7 +14,7 @@ function universe.uuidForClient(clientId) end
 function universe.clientIds() end
 
 --- Returns the number of connected clients. ---
----@return unsigned
+---@return number
 function universe.numberOfClients() end
 
 --- Returns whether the specified client ID is currently connected. ---
@@ -70,14 +70,14 @@ function universe.activeWorlds() end
 --- Queues a remote message to the specified world. `messageName` is dispatched to scripts running in that world and any additional arguments are forwarded as JSON values. ---
 ---@param worldId string
 ---@param messageName string
----@param ... any
----@return RpcThreadPromise<any>
+---@param ... JsonValue
+---@return RpcThreadPromise<JsonValue>
 function universe.sendWorldMessage(worldId, messageName, ...) end
 
 --- Sends a raw network packet to the specified client. See `world.sendPacket` for details on constructing packet payloads. ---
 ---@param clientId ConnectionId
 ---@param packetType string
----@param packetData any
+---@param packetData JsonValue
 ---@return boolean
 function universe.sendPacket(clientId, packetType, packetData) end
 
@@ -126,22 +126,22 @@ function universe.clientUuid() end
 
 --- Creates a new client custom world with the given name from the given template. Its world ID will be `ClientCustomWorld:<client uuid>:<name>`, and it will be stored under the client's `universeclient/<name>.world`. ---
 ---@param name string
----@param templateData any
+---@param templateData JsonValue
 function universe.createClientCustomWorld(name, templateData) end
 
 --- Creates a new client custom world with the given name from the given config. This config functions similarly to instance world configs. Otherwise, functionally similar to `universe.createClientCustomWorld`. ---
 ---@param name string
----@param worldConfig any
+---@param worldConfig JsonValue
 function universe.createClientCustomWorldFromConfig(name, worldConfig) end
 
 --- Creates a new custom world with the given name from the given template. Its world ID will be `CustomWorld:<name>`, and it will be stored under the server's `universe/custom_<name>.world`. ---
 ---@param name string
----@param templateData any
+---@param templateData JsonValue
 function universe.createCustomWorld(name, templateData) end
 
 --- Creates a new custom world with the given name from the given config. This config functions similarly to instance world configs. Otherwise, functionally similar to `universe.createCustomWorld`. --- The following functions are available on all scripts on the client main thread. ---
 ---@param name string
----@param worldConfig any
+---@param worldConfig JsonValue
 function universe.createCustomWorldFromConfig(name, worldConfig) end
 
 --- Loads the given world as a subworld if it is not loaded. Subworlds are client worlds that are considered headless. They do not render, they do not have a main player, and they do not have a screen. World script contexts are required to do anything with them. `clientPresenceMaster` entities are required to load anything in them. They automatically unload after a few seconds of no activity (no entities, no incoming messages). They function independently of the client main world, persisting even if the player warps elsewhere. Subworld master entities are considered different master to client main world entities. ---
@@ -154,15 +154,15 @@ function universe.playerCount() end
 
 --- Sends a message to the client's main world. The message is handled immediately, so the RpcPromise will immediately be finished once returned. ---
 ---@param messageName string
----@param ... any
----@return RpcPromise<any>
+---@param ... JsonValue
+---@return RpcPromise<JsonValue>
 function universe.sendMainWorldMessage(messageName, ...) end
 
 --- Loads the given world as a subworld if it is not loaded. If it is loaded, sends a message to the subworld on the given world. ---
 ---@param worldId string
 ---@param messageName string
----@param ... any
----@return RpcThreadPromise<any>
+---@param ... JsonValue
+---@return RpcThreadPromise<JsonValue>
 function universe.sendSubWorldMessage(worldId, messageName, ...) end
 
 --- Returns the OpenProtocolVersion used for networking with the server. ---

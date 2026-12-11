@@ -36,7 +36,7 @@ function pane.setTitle(title, subtitle) end
 function pane.setTitleIcon(image) end
 
 --- Creates a new widget with the specified config and adds it to the pane, optionally with the specified name. ---
----@param widgetConfig any
+---@param widgetConfig JsonValue
 ---@param widgetName string
 ---@return void
 function pane.addWidget(widgetConfig, widgetName) end

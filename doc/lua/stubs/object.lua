@@ -62,10 +62,12 @@ function object.level() end
 ---@return Vec2F
 function object.toAbsolutePosition(relativePosition) end
 
+
+---TODO: Define a proper type for the config parameter, as it can be any JSON value. For now, we will use JsonValue as a placeholder.
 --- Causes the object to say the line, optionally replacing any specified tags in the text, and using the provided additional chat configuration. Returns `true` if anything is said (i.e. the line is not empty) and `false` otherwise. ---
 ---@param line string
 ---@param tags table<string, string>
----@param config any
+---@param config JsonValue
 ---@return boolean
 function object.say(line, tags, config) end
 
@@ -73,7 +75,7 @@ function object.say(line, tags, config) end
 ---@param line string
 ---@param portrait string
 ---@param tags table<string, string>
----@param config any
+---@param config JsonValue
 ---@return boolean
 function object.sayPortrait(line, portrait, tags, config) end
 
@@ -92,55 +94,55 @@ function object.setLightColor(color) end
 function object.getLightColor() end
 
 --- Returns the number of wire input nodes the object has. ---
----@return unsigned
+---@return number
 function object.inputNodeCount() end
 
 --- Returns the number of wire output nodes the object has. ---
----@return unsigned
+---@return number
 function object.outputNodeCount() end
 
 --- Returns the relative position of the specified wire input node. ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@return Vec2I
 function object.getInputNodePosition(nodeIndex) end
 
 --- Returns the relative position of the specified wire output node. ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@return Vec2I
 function object.getOutputNodePosition(nodeIndex) end
 
 --- Returns the current level of the specified wire input node. ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@return boolean
 function object.getInputNodeLevel(nodeIndex) end
 
 --- Returns the current level of the specified wire output node. ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@return boolean
 function object.getOutputNodeLevel(nodeIndex) end
 
 --- Returns `true` if any wires are currently connected to the specified wire input node and `false` otherwise. ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@return boolean
 function object.isInputNodeConnected(nodeIndex) end
 
 --- Returns `true` if any wires are currently connected to the specified wire output node and `false` otherwise ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@return boolean
 function object.isOutputNodeConnected(nodeIndex) end
 
 --- Returns a map of the entity id of each wire entity connected to the given wire input node and the index of that entity's output node to which the input node is connected. ---
----@param nodeIndex unsigned
----@return table<EntityId, unsigned>
+---@param nodeIndex number
+---@return table<EntityId, number>
 function object.getInputNodeIds(nodeIndex) end
 
 --- Returns a map of the entity id of each wire entity connected to the given wire output node and the index of that entity's input node to which the output node is connected. ---
----@param nodeIndex unsigned
----@return table<EntityId, unsigned>
+---@param nodeIndex number
+---@return table<EntityId, number>
 function object.getOutputNodeIds(nodeIndex) end
 
 --- Sets the level of the specified wire output node. ---
----@param nodeIndex unsigned
+---@param nodeIndex number
 ---@param level boolean
 ---@return void
 function object.setOutputNodeLevel(nodeIndex, level) end
@@ -151,7 +153,7 @@ function object.setOutputNodeLevel(nodeIndex, level) end
 function object.setAllOutputNodes(level) end
 
 --- Sets the list of quests that the object will offer to start, or clears them if unspecified. ---
----@param quests? (string | table<string, any>)[]
+---@param quests? (string | table<string, JsonValue>)[]
 ---@return void
 function object.setOfferedQuests(quests) end
 
@@ -162,13 +164,13 @@ function object.setTurnInQuests(quests) end
 
 --- Sets the specified override configuration parameter for the object. ---
 ---@param key string
----@param value any
+---@param value JsonValue
 ---@return void
 function object.setConfigParameter(key, value) end
 
 --- Sets the specified animation parameter for the object's scripted animator. ---
 ---@param key string
----@param value any
+---@param value JsonValue
 ---@return void
 function object.setAnimationParameter(key, value) end
 

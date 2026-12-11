@@ -13,11 +13,11 @@ function monster.type() end
 function monster.seed() end
 
 --- Returns a table of the monster's unique (override) parameters. ---
----@return any
+---@return JsonValue
 function monster.uniqueParameters() end
 
 --- Returns the monster's family index. ---
----@return unsigned
+---@return number
 function monster.familyIndex() end
 
 --- Returns the monster's level. ---
@@ -45,7 +45,7 @@ function monster.setDamageParts(damageParts) end
 function monster.setAggressive(aggressive) end
 
 --- Sets the monster's drop pool, which determines the items that it will drop on death. This can be specified as the `string` name of a treasure pool, or as a `table<string, string>` to specify different drop pools for different damage types. If specified as a map, the pool should contain a "default" entry for unhandled damage types. ---
----@param dropPool any
+---@param dropPool string|table<string, string>
 ---@return void
 function monster.setDropPool(dropPool) end
 
@@ -123,6 +123,6 @@ function monster.setInteractive(interactive) end
 
 --- Sets a networked scripted animator parameter to be used in a client side rendering script using animationConfig.getParameter.
 ---@param key string
----@param value any
+---@param value JsonValue
 ---@return void
 function monster.setAnimationParameter(key, value) end

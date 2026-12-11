@@ -78,23 +78,23 @@ function input.resetBinds(categoryId, bindId) end
 --- Sets this bind to the specified keys. ---
 ---@param categoryId string
 ---@param bindId string
----@param binds any
+---@param binds JsonValue
 function input.setBinds(categoryId, bindId, binds) end
 
 --- Returns the default keys for this bind. ---
 ---@param categoryId string
 ---@param bindId string
----@return any
+---@return JsonValue
 function input.getDefaultBinds(categoryId, bindId) end
 
 --- Returns the keys for this bind. ---
 ---@param categoryId string
 ---@param bindId string
----@return any
+---@return JsonValue
 function input.getBinds(categoryId, bindId) end
 
 --- Returns all input events for this frame. ---
----@return any
+---@return JsonValue
 function input.events() end
 
 --- Returns the mouse position in pixels relative to the bottom left of the screen. ---

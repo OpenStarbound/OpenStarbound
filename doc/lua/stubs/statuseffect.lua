@@ -28,8 +28,8 @@ function effect.setParentDirectives(directives) end
 
 --- Returns the value associated with the parameter name in the effect configuration. If no value is set, returns the default specified. ---
 ---@param name string
----@param def any
----@return any
+---@param def JsonValue
+---@return JsonValue
 function effect.getParameter(name, def) end
 
 --- Adds a new stat modifier group and returns the ID created for the group. Stat modifier groups will stay active until the effect expires. Stat modifiers are of the format: ```lua { stat = "health", amount = 50 --OR baseMultiplier = 1.5 --OR effectiveMultiplier = 1.5 } ``` ---

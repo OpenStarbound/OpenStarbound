@@ -16,32 +16,32 @@ function sb.makeUuid() end
 --- Logs the specified formatted string, optionally using the formatted replacement values, to the log file and console with the Info log level. ---
 ---@overload fun(formatString: string)
 ---@param formatString string
----@param ... any -- format values
+---@param ... JsonValue -- format values
 function sb.logInfo(formatString, ...) end
 --- Logs the specified formatted string, optionally using the formatted replacement values, to the log file and console with the Warn log level. ---
 ---@overload fun(formatString: string)
 ---@param formatString string
----@param ... any -- format values
+---@param ... JsonValue -- format values
 function sb.logWarn(formatString, ...) end
 --- Logs the specified formatted string, optionally using the formatted replacement values,
 --- to the log file and console with the Error log level.
 ---@param formatString string
----@param ... any -- format values
+---@param ... JsonValue -- format values
 function sb.logError(formatString, ...) end
 --- Sets an entry in the debug log map (visible while in debug mode) using the specified format string and optional formatted replacement values. ---
 ---@param key string
 ---@param formatString string
----@param ... any -- format values
+---@param ... JsonValue -- format values
 function sb.setLogMap(key, formatString, ...) end
 
 --- Returns a human-readable string representation of the specified JSON value. If pretty is `true`, objects and arrays will have whitespace added for readability. ---
----@param value any
+---@param value JsonValue
 ---@param pretty boolean
 ---@return string
 function sb.printJson(value, pretty) end
 
 --- Returns a human-readable string representation of the specified `LuaValue`. ---
----@param value LuaValue
+---@param value any
 ---@return string
 function sb.print(value) end
 
@@ -56,16 +56,16 @@ function sb.interpolateSinEase(offset) end
 function sb.replaceTags(string) end
 
 --- Returns the result of merging the contents of b on top of a. ---
----@param a any
----@param b any
----@return any
+---@param a JsonValue
+---@param b JsonValue
+---@return JsonValue
 function sb.jsonMerge(a, b) end
 
 --- Attempts to extract the value in the specified content at the specified path, and returns the found value or the specified default if no such value exists. ---
----@param content any
+---@param content JsonValue
 ---@param path string
----@param default any
----@return any
+---@param default JsonValue
+---@return JsonValue
 function sb.jsonQuery(content, path, default) end
 
 --- Returns a statically randomized 32-bit signed integer based on the given list of seed values. ---
@@ -93,33 +93,33 @@ function sb.staticRandomDouble(hashValues) end
 function sb.staticRandomDoubleRange(min, max, hashValues) end
 
 --- Creates and returns a Lua UserData value which can be used as a random source, initialized with the specified seed. The `RandomSource` has the following methods:
----@param seed unsigned
+---@param seed number
 ---@return RandomSource
 function sb.makeRandomSource(seed) end
 
---- Creates and returns a Lua UserData value which can be used as a Perlin noise source. The configuration for the `PerlinSource` should be a JSON object and can include the following keys: * `unsigned` __seed__ - Seed value used to initialize the source. * `string` __type__ - Type of noise to use. Valid types are "perlin", "billow" or "ridgedMulti". * `int` __octaves__ - Number of octaves of noise to use. Defaults to 1. * `double` __frequency__ - Defaults to 1.0. * `double` __amplitude__ - Defaults to 1.0. * `double` __bias__ - Defaults to 0.0. * `double` __alpha__ - Defaults to 2.0. * `double` __beta__ - Defaults to 2.0. * `double` __offset__ - Defaults to 1.0. * `double` __gain__ - Defaults to 2.0. The `PerlinSource` has only one method:
----@param config any
+--- Creates and returns a Lua UserData value which can be used as a Perlin noise source. The configuration for the `PerlinSource` should be a JSON object and can include the following keys: * `number` __seed__ - Seed value used to initialize the source. * `string` __type__ - Type of noise to use. Valid types are "perlin", "billow" or "ridgedMulti". * `int` __octaves__ - Number of octaves of noise to use. Defaults to 1. * `double` __frequency__ - Defaults to 1.0. * `double` __amplitude__ - Defaults to 1.0. * `double` __bias__ - Defaults to 0.0. * `double` __alpha__ - Defaults to 2.0. * `double` __beta__ - Defaults to 2.0. * `double` __offset__ - Defaults to 1.0. * `double` __gain__ - Defaults to 2.0. The `PerlinSource` has only one method:
+---@param config JsonValue
 ---@return PerlinSource
 function sb.makePerlinSource(config) end
 
 --- Global functions
 
 --- Reinitializes the random source, optionally using the specified seed.
----@param seed unsigned
+---@param seed number
 ---@return void
 function init(seed) end
 
 --- Adds entropy to the random source, optionally using the specified seed.
----@param seed unsigned
+---@param seed number
 ---@return void
 function addEntropy(seed) end
 
---- Returns a random 32-bit unsigned integer value.
----@return unsigned
+--- Returns a random 32-bit number integer value.
+---@return number
 function randu32() end
 
---- Returns a random 64-bit unsigned integer value.
----@return unsigned
+--- Returns a random 64-bit number integer value.
+---@return number
 function randu64() end
 
 --- Returns a random 32-bit signed integer value.
@@ -142,10 +142,10 @@ function randf(min, max) end
 ---@return number
 function randf(min, max) end
 
---- Returns a random unsigned integer value between minOrMax and max, or between 0 and minOrMax if no max is specified.
----@param minOrMax unsigned
----@param max unsigned
----@return unsigned
+--- Returns a random number integer value between minOrMax and max, or between 0 and minOrMax if no max is specified.
+---@param minOrMax number
+---@param max number
+---@return number
 function randf(minOrMax, max) end
 
 --- Returns a random signed integer value between minOrMax and max, or between 0 and minOrMax if no max is specified.
