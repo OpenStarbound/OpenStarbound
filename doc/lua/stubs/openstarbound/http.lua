@@ -1,7 +1,7 @@
 ---@meta
 
 --- HTTP API for asynchronous HTTP requests
----@class http
+---@class OpenStarboundHttp
 http = {}
 
 ---@class HttpOptions
@@ -65,4 +65,3 @@ function http.createRequest(method, url, options) end
 ---@param domain string Domain to check (e.g., "example.com")
 ---@return boolean
 function http.isTrusted(domain) end
-

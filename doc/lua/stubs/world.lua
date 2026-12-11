@@ -43,10 +43,11 @@ function world.xwrap(position) end
 ---@param xPosition number
 ---@return number
 function world.xwrap(xPosition) end
-
---- Returns the point nearest to (i.e. on the same side of the world as) the source point. Either argument can be specified as a `Vec2F` point or as a `float` X position. The type of the targetPosition determines the return type. ---
----@return Variant<Vec2F, float>
-function world.nearestTo() end
+--- Returns the point nearest to (i.e. on the same side of the world as) the source point. Either argument can be specified as a `Vec2F` point or as a `number` X position. The type of the targetPosition determines the return type. ---
+---@param sourcePosition Vec2F|number
+---@param targetPosition Vec2F|number
+---@return Vec2F|number
+function world.nearestTo(sourcePosition, targetPosition) end
 
 --- Returns `true` if the generated collision geometry at the specified point matches any of the specified collision kinds and `false` otherwise. ---
 ---@param point Vec2F
@@ -64,7 +65,8 @@ function world.pointTileCollision(point, collisionKinds) end
 ---@param startPoint Vec2F
 ---@param endPoint Vec2F
 ---@param collisionKinds CollisionSet
----@return Tuple<Maybe<Vec2F>, Maybe<Vec2F>>
+---@return Vec2F? point
+---@return Vec2F? normal
 function world.lineCollision(startPoint, endPoint, collisionKinds) end
 
 --- Returns `true` if the line between the specified points overlaps any tiles of the specified collision kinds and `false` otherwise. ---
@@ -78,7 +80,7 @@ function world.lineTileCollision(startPoint, endPoint, collisionKinds) end
 ---@param startPoint Vec2F
 ---@param endPoint Vec2F
 ---@param collisionKinds CollisionSet
----@return Maybe<pair<Vec2F, Vec2F>>
+---@return [Vec2F, Vec2I]?
 function world.lineTileCollisionPoint(startPoint, endPoint, collisionKinds) end
 
 --- Returns `true` if the specified rectangle overlaps any generated collision geometry of the specified collision kinds and `false` otherwise. ---
@@ -105,13 +107,13 @@ function world.polyCollision(poly, position, collisionKinds) end
 ---@param endPoint Vec2F
 ---@param collisionKinds CollisionSet
 ---@param maxReturnCount number
----@return List<Vec2I>
+---@return Vec2I[]
 function world.collisionBlocksAlongLine(startPoint, endPoint, collisionKinds, maxReturnCount) end
 
 --- Returns a list of pairs containing a position and a `LiquidLevel` for all tiles along the line between the specified points that contain any liquid. ---
 ---@param startPoint Vec2F
 ---@param endPoint Vec2F
----@return List<pair<Vec2I, LiquidLevel>>
+---@return table<integer, [Vec2I, LiquidLevel]>
 function world.liquidAlongLine(startPoint, endPoint) end
 
 --- Attempts to move the specified poly (relative to the specified position) such that it does not collide with any of the specified collision kinds. Will only move the poly up to the distance specified by maximumCorrection. Returns `nil` if the collision resolution fails. ---
@@ -133,15 +135,15 @@ function world.tileIsOccupied(tilePosition, foregroundLayer, includeEphemeral) e
 ---@param objectName string
 ---@param tilePosition Vec2I
 ---@param direction number
----@param parameters Json
+---@param parameters JsonValue
 ---@return boolean
 function world.placeObject(objectName, tilePosition, direction, parameters) end
 
 --- Attempts to spawn the specified item into the world as the specified position. If item is specified as a name, it will optionally apply the specified count and parameters. The item drop entity can also be spawned with an initial velocity and intangible time (delay before it can be picked up) if specified. Returns an `EntityId` of the item drop if successful and `nil` otherwise. ---
 ---@param item ItemDescriptor
 ---@param position Vec2F
----@param count unsigned
----@param parameters Json
+---@param count number
+---@param parameters JsonValue
 ---@param velocity Vec2F
 ---@param intangibleTime number
 ---@return EntityId
@@ -151,14 +153,14 @@ function world.spawnItem(item, position, count, parameters, velocity, intangible
 ---@param position Vec2F
 ---@param poolName string
 ---@param level number
----@param seed unsigned
----@return List<EntityId>
+---@param seed number
+---@return EntityId[]
 function world.spawnTreasure(position, poolName, level, seed) end
 
 --- Attempts to spawn a monster of the specified type at the specified position. If parameters are specified they will be applied to the spawned monster. If they are unspecified, they default to an object setting aggressive to be randomly `true` or `false`. Level for the monster may be specified in parameters. Returns the `EntityId` of the spawned monster if successful and `nil` otherwise. ---
 ---@param monsterType string
 ---@param position Vec2F
----@param parameters Json
+---@param parameters JsonValue
 ---@return EntityId
 function world.spawnMonster(monsterType, position, parameters) end
 
@@ -167,15 +169,15 @@ function world.spawnMonster(monsterType, position, parameters) end
 ---@param species string
 ---@param npcType string
 ---@param level number
----@param seed unsigned
----@param parameters Json
+---@param seed number
+---@param parameters JsonValue
 ---@return EntityId
 function world.spawnNpc(position, species, npcType, level, seed, parameters) end
 
 --- Attempts to spawn a stagehand of the specified type at the specified position with the specified override parameters. Returns `EntityId` of the spawned stagehand if successful and `nil` otherwise. ---
 ---@param position Vec2F
 ---@param type string
----@param overrides Json
+---@param overrides JsonValue
 ---@return EntityId
 function world.spawnStagehand(position, type, overrides) end
 
@@ -185,14 +187,14 @@ function world.spawnStagehand(position, type, overrides) end
 ---@param sourceEntityId EntityId
 ---@param direction Vec2F
 ---@param trackSourceEntity boolean
----@param parameters Json
+---@param parameters JsonValue
 ---@return EntityId
 function world.spawnProjectile(projectileName, position, sourceEntityId, direction, trackSourceEntity, parameters) end
 
 --- Attempts to spawn a vehicle of the specified type at the specified position with the specified override parameters. Returns the `EntityId` of the spawned vehicle if successful and `nil` otherwise. ---
 ---@param vehicleName string
 ---@param position Vec2F
----@param overrides Json
+---@param overrides JsonValue
 ---@return EntityId
 function world.spawnVehicle(vehicleName, position, overrides) end
 
@@ -205,7 +207,7 @@ function world.threatLevel() end
 function world.time() end
 
 --- Returns the absolute numerical day of the current world. ---
----@return unsigned
+---@return number
 function world.day() end
 
 --- Returns a value between 0 and 1 indicating the time within the day of the current world. ---
@@ -218,13 +220,13 @@ function world.dayLength() end
 
 --- Returns the JSON value of the specified world property, or defaultValue or `nil` if it is not set. ---
 ---@param propertyName string
----@param defaultValue Json
----@return Json
+---@param defaultValue JsonValue
+---@return JsonValue
 function world.getProperty(propertyName, defaultValue) end
 
 --- Sets the specified world property to the specified value. ---
 ---@param propertyName string
----@param value Json
+---@param value JsonValue
 ---@return void
 function world.setProperty(propertyName, value) end
 
@@ -293,7 +295,7 @@ function world.breathable(position) end
 
 --- Returns a list of the environmental status effects at the specified position. ---
 ---@param position Vec2F
----@return List<String>
+---@return string[]
 function world.environmentStatusEffects(position) end
 
 --- Returns `true` if the specified position is below the world's surface level and `false` otherwise. ---
@@ -318,7 +320,7 @@ function world.oceanLevel(position) end
 --- Returns the name of the material at the specified position and layer. Layer can be specified as 'foreground' or 'background'. Returns `false` if the space is empty in that layer. Returns `nil` if the material is NullMaterial (e.g. if the position is in an unloaded sector). ---
 ---@param position Vec2F
 ---@param layerName string
----@return Variant<String, bool>
+---@return string | bool
 function world.material(position, layerName) end
 
 --- Returns the name of the mod at the specified position and layer, or `nil` if there is no mod. ---
@@ -342,23 +344,23 @@ function world.modHueShift(position, layerName) end
 --- Returns the color variant (painted color) of the material at the specified position and layer. ---
 ---@param position Vec2F
 ---@param layerName string
----@return unsigned
+---@return number
 function world.materialColor(position, layerName) end
 
 --- Sets the color variant of the material at the specified position and layer to the specified color. ---
 ---@param position Vec2F
 ---@param layerName string
----@param color unsigned
+---@param color number
 ---@return void
 function world.setMaterialColor(position, layerName, color) end
 
 --- Damages all tiles in the specified layer and positions by the specified amount. The source position of the damage determines the initial direction of the damage particles. Damage types are: "plantish", "blockish", "beamish", "explosive", "fire", "tilling". Harvest level determines whether destroyed materials or mods will drop as items. Returns `true` if any damage was done and `false` otherwise. ---
----@param positions List<Vec2I>
+---@param positions Vec2I[]
 ---@param layerName string
 ---@param sourcePosition Vec2F
 ---@param damageType string
 ---@param damageAmount number
----@param harvestLevel unsigned
+---@param harvestLevel number
 ---@param sourceEntity EntityId
 ---@return boolean
 function world.damageTiles(positions, layerName, sourcePosition, damageType, damageAmount, harvestLevel, sourceEntity) end
@@ -370,7 +372,7 @@ function world.damageTiles(positions, layerName, sourcePosition, damageType, dam
 ---@param sourcePosition Vec2F
 ---@param damageType string
 ---@param damageAmount number
----@param harvestLevel unsigned
+---@param harvestLevel number
 ---@param sourceEntity EntityId
 ---@return boolean
 function world.damageTileArea(center, radius, layerName, sourcePosition, damageType, damageAmount, harvestLevel, sourceEntity) end
@@ -379,7 +381,7 @@ function world.damageTileArea(center, radius, layerName, sourcePosition, damageT
 ---@param position Vec2F
 ---@param radius number
 ---@param layerName string
----@return List<Vec2I>
+---@return Vec2I[]
 function world.radialTileQuery(position, radius, layerName) end
 
 --- Attempts to place the specified material in the specified position and layer. If allowOverlap is `true` the material can be placed in a space occupied by mobile entities, otherwise such placement attempts will fail. Returns `true` if the placement succeeds and `false` otherwise. ---
@@ -400,67 +402,67 @@ function world.placeMaterial(position, layerName, materialName, hueShift, allowO
 ---@return boolean
 function world.placeMod(position, layerName, modName, hueShift, allowOverlap) end
 
---- Queries for entities in a specified area of the world and returns a list of their entity ids. Area can be specified either as the `Vec2F` lower left and upper right positions of a rectangle, or as the `Vec2F` center and `float` radius of a circular area. The following additional parameters can be specified in options: * __withoutEntityId__ - Specifies an `EntityId` that will be excluded from the returned results * __includedTypes__ - Specifies a list of one or more `String` entity types that the query will return. In addition to standard entity type names, this list can include "mobile" for all mobile entity types or "creature" for players, monsters and NPCs. * __boundMode__ - Specifies the bounding mode for determining whether entities fall within the query area. Valid options are "position", "collisionarea", "metaboundbox". Defaults to "collisionarea" if unspecified. * __order__ - A `String` used to specify how the results will be ordered. If this is set to "nearest" the entities will be sorted by ascending distance from the first positional argument. If this is set to "random" the list of results will be shuffled. * __callScript__ - Specifies a `String` name of a function that should be called in the script context of all scripted entities matching the query. * __callScriptArgs__ - Specifies a list of arguments that will be passed to the function called by callScript. * __callScriptResult__ - Specifies a `LuaValue` that the function called by callScript must return; entities whose script calls do not return this value will be excluded from the results. Defaults to `true`. ---
+--- Queries for entities in a specified area of the world and returns a list of their entity ids. Area can be specified either as the `Vec2F` lower left and upper right positions of a rectangle, or as the `Vec2F` center and `float` radius of a circular area. The following additional parameters can be specified in options: * __withoutEntityId__ - Specifies an `EntityId` that will be excluded from the returned results * __includedTypes__ - Specifies a list of one or more `string` entity types that the query will return. In addition to standard entity type names, this list can include "mobile" for all mobile entity types or "creature" for players, monsters and NPCs. * __boundMode__ - Specifies the bounding mode for determining whether entities fall within the query area. Valid options are "position", "collisionarea", "metaboundbox". Defaults to "collisionarea" if unspecified. * __order__ - A `string` used to specify how the results will be ordered. If this is set to "nearest" the entities will be sorted by ascending distance from the first positional argument. If this is set to "random" the list of results will be shuffled. * __callScript__ - Specifies a `string` name of a function that should be called in the script context of all scripted entities matching the query. * __callScriptArgs__ - Specifies a list of arguments that will be passed to the function called by callScript. * __callScriptResult__ - Specifies a `LuaValue` that the function called by callScript must return; entities whose script calls do not return this value will be excluded from the results. Defaults to `true`. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.entityQuery(position, options) end
 
 --- Identical to world.entityQuery but only considers monsters. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.monsterQuery(position, options) end
 
 --- Identical to world.entityQuery but only considers NPCs. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.npcQuery(position, options) end
-
---- Similar to world.entityQuery but only considers objects. Allows an additional option, __name__, which specifies a `String` object type name and will only return objects of that type. ---
+--- Similar to world.entityQuery but only considers objects. Allows an additional option, __name__, which specifies a `string` object type name and will only return objects of that type. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
-function world.objectQuery(position, options) end
+---@param radius number
+---@param options table
+---@return EntityId[]
+function world.objectQuery(position, radius, options) end
 
 --- Identical to world.entityQuery but only considers item drops. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.itemDropQuery(position, options) end
 
 --- Identical to world.entityQuery but only considers players. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.playerQuery(position, options) end
 
---- Similar to world.entityQuery but only considers loungeable entities. Allows an additional option, __orientation__, which specifies the `String` name of a loungeable orientation ("sit", "lay" or "stand") and only returns loungeable entities which use that orientation. ---
+--- Similar to world.entityQuery but only considers loungeable entities. Allows an additional option, __orientation__, which specifies the `string` name of a loungeable orientation ("sit", "lay" or "stand") and only returns loungeable entities which use that orientation. ---
 ---@param position Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.loungeableQuery(position, options) end
 
 --- Similar to world.entityQuery but only returns entities that intersect the line between the specified positions. ---
 ---@param startPosition Vec2F
 ---@param endPosition Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.entityLineQuery(startPosition, endPosition, options) end
 
 --- Identical to world.entityLineQuery but only considers objects. ---
 ---@param startPosition Vec2F
 ---@param endPosition Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.objectLineQuery(startPosition, endPosition, options) end
 
 --- Identical to world.entityLineQuery but only considers NPCs. ---
 ---@param startPosition Vec2F
 ---@param endPosition Vec2F
----@param options Json
----@return List<EntityId>
+---@param options JsonValue
+---@return EntityId[]
 function world.npcLineQuery(startPosition, endPosition, options) end
 
 --- Returns the entity id of any object occupying the specified tile position, or `nil` if the position is not occupied by an object. ---
@@ -509,22 +511,18 @@ function world.entityMouthPosition(entityId) end
 ---@return Vec2F
 function world.entityVelocity(entityId) end
 
---- Returns the meta bound box of the entity, if any. ---
----@param entityId EntityId
----@return Vec2F
-function world.entityMetaBoundBOx(entityId) end
 
 --- Returns the specified player entity's stock of the specified currency type, or `nil` if the entity is not a player. ---
 ---@param entityId EntityId
 ---@param currencyType string
----@return unsigned
+---@return number
 function world.entityCurrency(entityId, currencyType) end
 
 --- Returns the nubmer of the specified item that the specified player entity is currently carrying, or `nil` if the entity is not a player. If exactMatch is `true` then parameters as well as item name must match. NOTE: This function currently does not work correctly over the network, making it inaccurate when not used from client side scripts such as status. ---
 ---@param entityId EntityId
----@param itemDescriptor Json
+---@param itemDescriptor JsonValue
 ---@param exactMatch boolean
----@return unsigned
+---@return number
 function world.entityHasCountOfItem(entityId, itemDescriptor, exactMatch) end
 
 --- Returns a `Vec2F` containing the specified entity's current and maximum health if the entity is a player, monster or NPC and `nil` otherwise. ---
@@ -542,7 +540,7 @@ function world.entitySpecies(entityId) end
 ---@return string
 function world.entityGender(entityId) end
 
---- Returns a `String` name of the specified entity which has different behavior for different entity types. For players, monsters and NPCs, this will be the configured name of the specific entity. For objects or vehicles, this will be the name of the object or vehicle type. For item drops, this will be the name of the contained item. ---
+--- Returns a `string` name of the specified entity which has different behavior for different entity types. For players, monsters and NPCs, this will be the configured name of the specific entity. For objects or vehicles, this will be the name of the object or vehicle type. For item drops, this will be the name of the contained item. ---
 ---@param entityId EntityId
 ---@return string
 function world.entityName(entityId) end
@@ -561,7 +559,7 @@ function world.entityDescription(entityId, species) end
 --- Generates a portrait of the specified entity in the specified portrait mode and returns a list of drawables, or `nil` if the entity is not a portrait entity. ---
 ---@param entityId EntityId
 ---@param portraitMode string
----@return JsonArray
+---@return Drawable[]?
 function world.entityPortrait(entityId, portraitMode) end
 
 --- Returns the name of the item held in the specified hand of the specified player or NPC, or `nil` if the entity is not holding an item or is not a player or NPC. Hand name should be specified as "primary" or "alt". ---
@@ -570,7 +568,7 @@ function world.entityPortrait(entityId, portraitMode) end
 ---@return string
 function world.entityHandItem(entityId, handName) end
 
---- Similar to world.entityHandItem but returns the full descriptor of the item rather than the name. --- ### `ItemDescriptor` world.itemDropItem(`EntityId` entityId) Returns the item descriptor of an item drop's contents. --- ### `Maybe<List<MaterialId>>` world.biomeBlocksAt(`Vec2I` position) Returns the list of biome specific blocks that can place in the biome at the specified position. ---
+--- Similar to world.entityHandItem but returns the full descriptor of the item rather than the name. --- ### `ItemDescriptor` world.itemDropItem(`EntityId` entityId) Returns the item descriptor of an item drop's contents. --- ### `MaterialId[]?` world.biomeBlocksAt(`Vec2I` position) Returns the list of biome specific blocks that can place in the biome at the specified position. ---
 ---@param entityId EntityId
 ---@param handName string
 ---@return ItemDescriptor
@@ -584,20 +582,20 @@ function world.entityUniqueId(entityId) end
 --- Returns the value of the specified NPC's variant script config parameter, or defaultValue or `nil` if the parameter is not set or the entity is not an NPC. ---
 ---@param entityId EntityId
 ---@param parameterName string
----@param defaultValue Json
----@return Json
+---@param defaultValue JsonValue
+---@return JsonValue
 function world.getNpcScriptParameter(entityId, parameterName, defaultValue) end
 
 --- Returns the value of the specified object's config parameter, or defaultValue or `nil` if the parameter is not set or the entity is not an object. ---
 ---@param entityId EntityId
 ---@param parameterName string
----@param defaultValue Json
----@return Json
+---@param defaultValue JsonValue
+---@return JsonValue
 function world.getObjectParameter(entityId, parameterName, defaultValue) end
 
 --- Returns a list of tile positions that the specified object occupies, or `nil` if the entity is not an object. ---
 ---@param entityId EntityId
----@return List<Vec2I>
+---@return Vec2I[]
 function world.objectSpaces(entityId) end
 
 --- Returns the current growth stage of the specified farmable object, or `nil` if the entity is not a farmable object. ---
@@ -620,14 +618,14 @@ function world.containerClose(entityId) end
 ---@return boolean
 function world.containerOpen(entityId) end
 
---- Returns a list of pairs of item descriptors and container positions of all items in the specified container, or `nil` if the entity is not a container. ---
+--- Returns item descriptors indexed by slot, with empty slots represented by `nil`. Returns `nil` if the entity is not a container. ---
 ---@param entityId EntityId
----@return JsonArray
+---@return table<integer, ItemDescriptor?>?
 function world.containerItems(entityId) end
 
 --- Returns an item descriptor of the item at the specified position in the specified container, or `nil` if the entity is not a container or the offset is out of range. ---
 ---@param entityId EntityId
----@param offset unsigned
+---@param offset number
 ---@return ItemDescriptor
 function world.containerItemAt(entityId, offset) end
 
@@ -639,45 +637,45 @@ function world.containerConsume(entityId, item) end
 
 --- Similar to world.containerConsume but only considers the specified slot within the container. ---
 ---@param entityId EntityId
----@param offset unsigned
----@param count unsigned
+---@param offset number
+---@param count number
 ---@return boolean
 function world.containerConsumeAt(entityId, offset, count) end
 
 --- Returns the number of the specified item that are currently available to consume in the specified container, or `nil` if the entity is not a container. ---
 ---@param entityId EntityId
 ---@param item ItemDescriptor
----@return unsigned
+---@return number
 function world.containerAvailable(entityId, item) end
 
---- Similar to world.containerItems but consumes all items in the container. ---
+--- Removes and returns all items in the container as a list of item descriptors. Returns `nil` if the items could not be taken. ---
 ---@param entityId EntityId
----@return JsonArray
+---@return ItemDescriptor[]?
 function world.containerTakeAll(entityId) end
 
 --- Similar to world.containerItemAt, but consumes all items in the specified slot of the container. ---
 ---@param entityId EntityId
----@param offset unsigned
+---@param offset number
 ---@return ItemDescriptor
 function world.containerTakeAt(entityId, offset) end
 
 --- Similar to world.containerTakeAt, but consumes up to (but not necessarily equal to) the specified count of items from the specified slot of the container and returns only the items consumed. ---
 ---@param entityId EntityId
----@param offset unsigned
----@param count unsigned
+---@param offset number
+---@param count number
 ---@return ItemDescriptor
 function world.containerTakeNumItemsAt(entityId, offset, count) end
 
 --- Returns the number of times the specified item can fit in the specified container, or `nil` if the entity is not a container. ---
 ---@param entityId EntityId
 ---@param item ItemDescriptor
----@return unsigned
+---@return number
 function world.containerItemsCanFit(entityId, item) end
 
---- Returns a JsonObject containing a list of "slots" the specified item would fit and the count of "leftover" items that would remain after attempting to add the items. Returns `nil` if the entity is not a container. ---
+--- Returns a table containing a list of "slots" the specified item would fit and the count of "leftover" items that would remain after attempting to add the items. Returns `nil` if the entity is not a container. ---
 ---@param entityId EntityId
 ---@param items ItemDescriptor
----@return Json
+---@return JsonValue
 function world.containerItemsFitWhere(entityId, items) end
 
 --- Adds the specified items to the specified container. Returns the leftover items after filling the container, or all items if the entity is not a container. ---
@@ -695,43 +693,43 @@ function world.containerStackItems(entityId, items) end
 --- Similar to world.containerAddItems but only considers the specified slot in the container. ---
 ---@param entityId EntityId
 ---@param items ItemDescriptor
----@param offset unsigned
+---@param offset number
 ---@return ItemDescriptor
 function world.containerPutItemsAt(entityId, items, offset) end
 
 --- Attempts to combine the specified items with the current contents (if any) of the specified container slot and returns any items unable to be placed into the slot. ---
 ---@param entityId EntityId
 ---@param items ItemDescriptor
----@param offset unsigned
+---@param offset number
 ---@return ItemDescriptor
 function world.containerItemApply(entityId, items, offset) end
 
 --- Places the specified items into the specified container slot and returns the previous contents of the slot if successful, or the original items if unsuccessful. ---
 ---@param entityId EntityId
 ---@param items ItemDescriptor
----@param offset unsigned
+---@param offset number
 ---@return ItemDescriptor
 function world.containerSwapItemsNoCombine(entityId, items, offset) end
 
 --- A combination of world.containerItemApply and world.containerSwapItemsNoCombine that attempts to combine items before swapping and returns the leftovers if stacking was successful or the previous contents of the container slot if the items did not stack. ---
 ---@param entityId EntityId
 ---@param items ItemDescriptor
----@param offset unsigned
+---@param offset number
 ---@return ItemDescriptor
 function world.containerSwapItems(entityId, items, offset) end
-
 --- Attempts to call the specified function name in the context of the specified scripted entity with the specified arguments and returns the result. This method is synchronous and thus can only be used on local master entities, i.e. scripts run on the server may only call scripted entities that are also server-side master and scripts run on the client may only call scripted entities that are client-side master on that client. For more featureful entity messaging, use world.sendEntityMessage. ---
+---@overload fun(entityId: EntityId, functionName: string)
 ---@param entityId EntityId
 ---@param functionName string
----@param args LuaValue
----@return LuaValue
-function world.callScriptedEntity(entityId, functionName, args) end
-
+---@param ... JsonValue
+---@return JsonValue
+function world.callScriptedEntity(entityId, functionName, ...) end
 --- Sends an asynchronous message to an entity with the specified entity id or unique id with the specified message type and arguments and returns an `RpcPromise` which can be used to receive the result of the message when available. See the message table for information on entity message handling. This function __should not be called in any entity's init function__ as the sending entity will not have been fully loaded. ---
+---@param entityId EntityId|string
 ---@param messageType string
----@param args LuaValue
----@return RpcPromise<Json>
-function world.sendEntityMessage(messageType, args) end
+---@param ... JsonValue?
+---@return RpcPromise<JsonValue>
+function world.sendEntityMessage(entityId, messageType, ...) end
 
 --- Attempts to find an entity on the server by unique id and returns an `RpcPromise` that can be used to get the position of that entity if successful. ---
 ---@param uniqueId string
@@ -841,9 +839,9 @@ function world.dungeonId(position) end
 function world.setDungeonId(tileArea, dungeonId) end
 
 --- Enqueues a biome distribution config for placement through world generation. The returned promise is fulfilled with the position of the placement, once it has been placed. ---
----@param distributionConfigs List<Json>
+---@param distributionConfigs table<string, any>[]
 ---@param id DungeonId
----@return Promise<Vec2I>
+---@return RpcPromise<Vec2I>
 function world.enqueuePlacement(distributionConfigs, id) end
 
 --- Returns `true` if any tile within the specified region has been modified (placed or broken) by a player and `false` otherwise. ---
@@ -880,7 +878,7 @@ function world.takeItemDrop(targetEntityId, sourceEntityId) end
 function world.setPlayerStart(position, respawnInWorld) end
 
 --- Returns a list of the entity ids of all players currently in the world. ---
----@return List<EntityId>
+---@return EntityId[]
 function world.players() end
 
 --- Returns the name of the fidelity level at which the world is currently running. See worldserver.config for fidelity configuration. ---
@@ -901,7 +899,7 @@ function world.warpPhase() end
 function world.setUniverseFlag(flagName) end
 
 --- Returns a list of all universe flags set on the current universe. ---
----@return List<String>
+---@return string[]
 function world.universeFlags() end
 
 --- Returns `true` if the specified universe flag is set and `false` otherwise. ---
@@ -962,21 +960,20 @@ function world.pregenerateExpandBiome(position, width) end
 ---@param position Vec2I
 ---@return void
 function world.setLayerEnvironmentBiome(position) end
-
 --- Sets the planet type of the current world to `planetType` with primary biome `primaryBiomeName`. ---
 ---@param planetType string
----@return void
-function world.setPlanetType(planetType) end
+---@param primaryBiomeName string
+function world.setPlanetType(planetType, primaryBiomeName) end
 
 --- Sets the overriding gravity for the specified dungeon id, or returns it to the world default if unspecified. ---
 ---@param dungeonId DungeonId
----@param gravity Maybe<float>
+---@param gravity float?
 ---@return void
 function world.setDungeonGravity(dungeonId, gravity) end
 
 --- Sets the overriding breathability for the specified dungeon id, or returns it to the world default if unspecified.
 ---@param dungeonId DungeonId
----@param breathable Maybe<bool>
+---@param breathable bool?
 ---@return void
 function world.setDungeonBreathable(dungeonId, breathable) end
 
@@ -990,3 +987,29 @@ function explore(nodeLimit) end
 --- Returns the completed path. ---
 ---@return PlatformerAStar::Path
 function result() end
+
+--- Returns the ids of the main block and sub blocks of the biome at the specified position, or `nil` if there is no biome there. ---
+---@param position Vec2I
+---@return number[]?
+function world.biomeBlocksAt(position) end
+
+--- Returns the region of the world, in tiles, that the client currently has loaded. Available only on the client. ---
+---@return RectI
+function world.clientWindow() end
+
+--- Returns the meta bound box of the entity, if any. ---
+---@param entityId EntityId
+---@return RectF?
+function world.entityMetaBoundBox(entityId) end
+
+--- Returns the item descriptor of the specified item drop entity, or `nil` if the entity is not an item drop. ---
+---@param entityId EntityId
+---@return ItemDescriptor?
+function world.itemDropItem(entityId) end
+
+--- Generates the specified dungeon in the world at the specified position. Does not ignore anchoring rules, will fail if the dungeon can't be placed. If a dungeon id is specified, it will be assigned to the dungeon. Returns `true` if the dungeon was placed. ---
+---@param dungeonName string
+---@param position Vec2I
+---@param dungeonId? number
+---@return boolean
+function world.tryPlaceDungeon(dungeonName, position, dungeonId) end

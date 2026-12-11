@@ -5,7 +5,7 @@
 script = {}
 
 --- Sets the script's update delta. ---
----@param dt unsigned
+---@param dt number
 ---@return void
 function script.setUpdateDelta(dt) end
 

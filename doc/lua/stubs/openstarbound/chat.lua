@@ -1,14 +1,14 @@
 ---@meta
 
 --- chat API
----@class chat
+---@class OpenStarboundChat
 chat = {}
 
 --- Sends a new message in the chat. Optionally specifies the modeName: - `"Broadcast"`: Global chat. Default value. - `"Local"`: Chat within the current planet. - `"Party"`: Chat within the current party. If `speak` is false, the chat bubble will not appear above the player. If `data` is provided, it will be sent as a JSON object with the message. This can be used to send custom data with the message. ---
 ---@param message string
 ---@param modeName string
 ---@param speak boolean
----@param data Json
+---@param data JsonValue
 ---@return number
 function chat.send(message, modeName, speak, data) end
 
@@ -17,9 +17,9 @@ function chat.send(message, modeName, speak, data) end
 ---@return string[]
 function chat.command(command) end
 
---- Adds the specified message to the chat log. The following keys are available in the `config` JSON object: - `String` __mode__ - The mode of the message. Can be one of the followgin: - `"Broadcast"` - `"Local"` - `"Party"` - `"Whisper"` - `"CommandResult"` - `"RadioMessage"` - `"World"` - `String` __channelName__ - The name of the channel to send the message to. - `String` __fromNick__ - The name of the sender of the message. - `String` __portrait__ - message portrait. - `bool` __showPane__ - If false, the chat pane will not be triggered. ---
+--- Adds the specified message to the chat log. The following keys are available in the `config` JSON object: - `string` __mode__ - The mode of the message. Can be one of the followgin: - `"Broadcast"` - `"Local"` - `"Party"` - `"Whisper"` - `"CommandResult"` - `"RadioMessage"` - `"World"` - `string` __channelName__ - The name of the channel to send the message to. - `string` __fromNick__ - The name of the sender of the message. - `string` __portrait__ - message portrait. - `bool` __showPane__ - If false, the chat pane will not be triggered. ---
 ---@param text string
----@param config Json
+---@param config JsonValue
 ---@return void
 function chat.addMessage(text, config) end
 
@@ -37,5 +37,5 @@ function chat.setInput(text, moveCursor) end
 ---@return void
 function chat.clear() end
 
----@return LuaVariadic<Json>
+---@return JsonValue ...
 function chat.parseArguments() end

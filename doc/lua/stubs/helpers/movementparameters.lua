@@ -1,0 +1,91 @@
+--- Movement and physics types
+
+
+---@class ActorMovementParameters
+---@field mass number
+---@field groundForce number
+---@field airForce number
+---@field liquidForce number
+---@field airFriction number
+---@field liquidFriction number
+---@field groundFriction number
+---@field gravityMultiplier number
+---@field liquidBuoyancy number
+---@field bounceFactor number
+---@field walkSpeed number
+---@field runSpeed number
+---@field flySpeed number
+---@field airJumpProfile JumpProfile
+---@field liquidJumpProfile JumpProfile
+---@field liquidImpedance number
+---@field fallThroughSustainFrames number
+---@field speedLimit number
+---@field physicsEffectCategories string[]
+---@field standingPoly PolyF
+---@field fallStatusSpeedMin number
+---@field slopeSlidingFactor number
+---@field gravityEnabled boolean
+---@field maximumCorrection number
+---@field minimumLiquidPercentage number
+---@field normalGroundFriction number
+---@field maximumPlatformCorrection number
+---@field maximumPlatformCorrectionVelocityFactor number
+---@field groundMovementMinimumSustain number
+---@field groundMovementCheckDistance number
+---@field frictionEnabled boolean
+---@field stickyForce number
+---@field collisionEnabled boolean
+---@field maxMovementPerStep number
+---@field crouchingPoly PolyF
+---@field ambulatingGroundFriction number
+---@field stickyCollision boolean
+---@field groundMovementMaximumSustain number
+
+---@class JumpProfile
+---@field jumpControlForce number
+---@field multiJump boolean
+---@field reJumpDelay number
+---@field jumpHoldTime number
+---@field jumpInitialPercentage number
+---@field autoJump boolean
+---@field jumpSpeed number
+---@field collisionCancelled boolean
+
+---@class MovementParameters
+---@field mass number
+---@field gravityMultiplier number
+---@field liquidBuoyancy number
+---@field airFriction number
+---@field liquidFriction number
+---@field groundFriction number
+---@field collisionEnabled boolean
+---@field frictionEnabled boolean
+---@field gravityEnabled boolean
+---@field speedLimit number
+---@field physicsEffectCategories StringList
+---@field slopeSlidingFactor number
+---@field enableSurfaceSlopeCorrection boolean
+---@field airBuoyancy number
+---@field maximumCorrection number
+---@field ignorePlatformCollision boolean
+---@field maximumPlatformCorrection number
+---@field stopOnFirstBounce boolean
+---@field maximumPlatformCorrectionVelocityFactor number
+---@field collisionPoly PolyF
+---@field stickyForce number
+---@field maxMovementPerStep number
+---@field restDuration number
+---@field stickyCollision boolean
+---@field discontinuityThreshold number
+
+---@class ActorMovementModifiers
+---@field groundMovementModifier number
+---@field liquidMovementModifier number
+---@field speedModifier number
+---@field airJumpModifier number
+---@field liquidJumpModifier number
+
+---@class PhysicsForceRegion
+---@field type string
+---@field position Vec2F
+---@field region PolyF

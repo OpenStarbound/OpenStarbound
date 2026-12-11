@@ -1,7 +1,7 @@
 ---@meta
 
 --- clipboard API
----@class clipboard
+---@class OpenStarboundClipboard
 clipboard = {}
 
 --- Returns `true` if clipboard access is currently allowed. Clipboard operations require the game window to be focused and, unless overridden, for the player to have enabled clipboard integration. ---
@@ -13,7 +13,7 @@ function clipboard.available() end
 function clipboard.hasText() end
 
 --- Returns the clipboard text when access is available, or `nil` otherwise. ---
----@return Maybe<String>
+---@return string?
 function clipboard.getText() end
 
 --- Replaces the clipboard contents with the supplied UTF-8 text. Returns `false` if the game window is unfocused or the operation is blocked. ---
