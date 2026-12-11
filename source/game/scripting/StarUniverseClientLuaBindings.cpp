@@ -97,6 +97,19 @@ LuaCallbacks LuaBindings::makeUniverseClientThreadCallbacks(UniverseClient* univ
     return Vec2U(universe->players(),universe->maxPlayers());
   });
   
+  callbacks.registerCallback("isConnected", [universe]() -> bool {
+    return universe->isConnected();
+  });
+  callbacks.registerCallback("isInWorld", [universe]() -> bool {
+    if (!universe->isConnected())
+      throw StarException("Universe is not connected");
+    auto world = universe->worldClient();
+    return world->inWorld();
+  });
+  callbacks.registerCallback("mainWorldId", [universe]() -> String {
+    return printWorldId(universe->playerWorld());
+  });
+
   return callbacks;
 }
 
