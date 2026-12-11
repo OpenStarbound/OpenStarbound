@@ -34,7 +34,7 @@ Invoked when a client connects to the server.
 
 ---
 
-#### `void` doDisconnection(`ConnectionId` clientId)
+#### `void` doDisconnection(`ConnectionId` clientId, `String` reason)
 
 Invoked when a client disconnects from the server.
 
@@ -104,7 +104,7 @@ Subworlds have the `ConnectionId` of their client + 16383.
 
 ---
 
-#### `void` removeClient(`ConnectionId` clientId)
+#### `void` removeClient(`ConnectionId` clientId, `String` reason)
 
 Invoked when a client or subworld leaves the world.
 

@@ -93,7 +93,7 @@ public:
 
   // Removes client, sends the WorldStopPacket, and returns any pending packets
   // for that client
-  List<PacketPtr> removeClient(ConnectionId clientId);
+  List<PacketPtr> removeClient(ConnectionId clientId, String const& reason);
 
   List<ConnectionId> clientIds() const;
   bool hasClient(ConnectionId clientId) const;

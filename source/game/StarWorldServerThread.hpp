@@ -40,7 +40,7 @@ public:
 
   bool addClient(ConnectionId clientId, SpawnTarget const& spawnTarget, bool isLocal, bool isAdmin = false, NetCompatibilityRules netRules = {}, ClientSubWorldId subWorldId = MainClientWorldId);
   // Returns final outgoing packets
-  List<PacketPtr> removeClient(ConnectionId clientId);
+  List<PacketPtr> removeClient(ConnectionId clientId, String const& reason);
 
   List<ConnectionId> clients() const;
   bool hasClient(ConnectionId clientId) const;
