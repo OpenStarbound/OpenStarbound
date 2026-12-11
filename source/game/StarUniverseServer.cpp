@@ -1020,7 +1020,7 @@ void UniverseServer::warpPlayers() {
             if (auto playerRevivePosition = currentWorld->playerRevivePosition(clientId))
               clientContext->setPlayerReturnWarp(WarpToWorld{currentWorld->worldId(), SpawnTargetPosition(*playerRevivePosition)});
             clientContext->clearPlayerWorld();
-            m_connectionServer->sendPackets(clientId, currentWorld->removeClient(clientId, "WarpingPlayer"));
+            m_connectionServer->sendPackets(clientId, currentWorld->removeClient(clientId, strf("WarpingPlayer: {}", printWarpAction(warpToWorld))));
             m_chatProcessor->leaveChannel(clientId, printWorldId(currentWorld->worldId()));
           }
           clientContext->setOrbitWarpAction({});
