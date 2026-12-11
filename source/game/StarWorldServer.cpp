@@ -368,12 +368,12 @@ bool WorldServer::addClient(ConnectionId clientId, SpawnTarget const& spawnTarge
   return true;
 }
 
-List<PacketPtr> WorldServer::removeClient(ConnectionId clientId) {
+List<PacketPtr> WorldServer::removeClient(ConnectionId clientId, String const& reason) {
   auto const canModify = connectionHasPermission(clientId, WorldPermissionType::Build);
   auto const& info = m_clientInfo.get(clientId);
 
   for (auto& p : m_scriptContexts)
-    p.second->invoke("removeClient", clientId);
+    p.second->invoke("removeClient", clientId, reason);
   
   for (auto const& entityId : m_entityMap->entityIds()) {
     if (connectionForEntity(entityId) == clientId)
@@ -3136,7 +3136,7 @@ void WorldServer::setTemplate(WorldTemplatePtr newTemplate) {
     SpawnTarget spawnTarget;
     if (auto player = clientPlayer(client))
       spawnTarget = SpawnTargetPosition(player->position() + player->feetOffset());
-    removeClient(client);
+    removeClient(client, "setTemplate");
     addClient(client, spawnTarget, local, isAdmin, netRules, subWorldId);
   }
 }

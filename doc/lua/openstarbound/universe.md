@@ -226,6 +226,24 @@ Returns the server's current player count and maximum players.
 
 ---
 
+### `bool` universe.isConnected()
+
+Returns if the client is connected.
+
+--- 
+
+### `bool` universe.isInWorld()
+
+Returns if the client is connected and loaded into a world.
+
+--- 
+
+### `String` universe.mainWorldId()
+
+Returns the world id the client is connected to.
+
+---
+
 The following callbacks are only available on the client main thread.
 
 ---

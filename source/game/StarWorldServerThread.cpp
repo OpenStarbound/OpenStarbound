@@ -25,7 +25,7 @@ WorldServerThread::~WorldServerThread() {
 
   RecursiveMutexLocker locker(m_mutex);
   for (auto clientId : m_worldServer->clientIds())
-    removeClient(clientId);
+    removeClient(clientId, "JoinThread");
 }
 
 WorldId WorldServerThread::worldId() const {
@@ -82,7 +82,7 @@ bool WorldServerThread::addClient(ConnectionId clientId, SpawnTarget const& spaw
   }
 }
 
-List<PacketPtr> WorldServerThread::removeClient(ConnectionId clientId) {
+List<PacketPtr> WorldServerThread::removeClient(ConnectionId clientId, String const& reason) {
   RecursiveMutexLocker locker(m_mutex);
   if (!m_clients.contains(clientId))
     return {};
@@ -97,7 +97,7 @@ List<PacketPtr> WorldServerThread::removeClient(ConnectionId clientId) {
 
     outgoingPackets = take(m_outgoingPacketQueue[clientId]);
     if (m_worldServer->hasClient(clientId))
-      outgoingPackets.appendAll(m_worldServer->removeClient(clientId));
+      outgoingPackets.appendAll(m_worldServer->removeClient(clientId, reason));
 
   } catch (std::exception const& e) {
     Logger::error("WorldServerThread exception caught: {}", outputException(e, true));
@@ -277,7 +277,7 @@ void WorldServerThread::update(WorldServerFidelity fidelity) {
       Logger::error("WorldServerThread exception caught handling incoming packets for client {}: {}",
           clientId, outputException(e, true));
       RecursiveMutexLocker queueLocker(m_queueMutex);
-      m_outgoingPacketQueue[clientId].appendAll(m_worldServer->removeClient(clientId));
+      m_outgoingPacketQueue[clientId].appendAll(m_worldServer->removeClient(clientId, strf("Exception: {}", outputException(e, true))));
       unerroredClientIds.remove(clientId);
     }
   }

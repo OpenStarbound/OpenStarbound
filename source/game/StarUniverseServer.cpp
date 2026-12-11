@@ -1020,7 +1020,7 @@ void UniverseServer::warpPlayers() {
             if (auto playerRevivePosition = currentWorld->playerRevivePosition(clientId))
               clientContext->setPlayerReturnWarp(WarpToWorld{currentWorld->worldId(), SpawnTargetPosition(*playerRevivePosition)});
             clientContext->clearPlayerWorld();
-            m_connectionServer->sendPackets(clientId, currentWorld->removeClient(clientId));
+            m_connectionServer->sendPackets(clientId, currentWorld->removeClient(clientId, strf("WarpingPlayer: {}", printWarpAction(warpToWorld))));
             m_chatProcessor->leaveChannel(clientId, printWorldId(currentWorld->worldId()));
           }
           clientContext->setOrbitWarpAction({});
@@ -1503,7 +1503,7 @@ void UniverseServer::shutdownInactiveWorlds() {
               // subworlds are immediately removed
               auto swid = world->clientSubWorld(clientId);
               auto cid = subWorldToMainConnectionId(clientId);
-              m_connectionServer->sendPackets(cid, world->removeClient(clientId));
+              m_connectionServer->sendPackets(cid, world->removeClient(clientId, "Shutdown"));
               m_clients.get(cid)->clearSubWorld(swid);
             } else {
               clientWarpPlayer(clientId, WarpAlias::OwnShip);
@@ -2004,7 +2004,7 @@ void UniverseServer::packetsReceived(UniverseConnectionServer*, ConnectionId cli
       } else if (auto cwtRequest = as<ClientSubWorldRequest>(packet)) {
         if (auto currentWorld = clientContext->subWorld(cwtRequest->subWorldId)) {
           //Logger::info("UniverseServer: Clearing client {} subworld {} world", clientId, cwtRequest->subWorldId);
-          m_connectionServer->sendPackets(clientId, currentWorld->removeClient(mainToSubWorldConnectionId(clientId)));
+          m_connectionServer->sendPackets(clientId, currentWorld->removeClient(mainToSubWorldConnectionId(clientId), "ClearingSubWorld"));
           clientContext->clearSubWorld(cwtRequest->subWorldId);
         }
         if (cwtRequest->worldId) {
@@ -2485,7 +2485,7 @@ void UniverseServer::doDisconnection(ConnectionId clientId, String const& reason
     clientsLocker.unlock();
     luaLocker.lock();
     for (auto& p : m_scriptContexts)
-      p.second->invoke("doDisconnection", clientId);
+      p.second->invoke("doDisconnection", clientId, reason);
     luaLocker.unlock();
 
     m_teamManager->playerDisconnected(clientContext->playerUuid());
@@ -2497,7 +2497,7 @@ void UniverseServer::doDisconnection(ConnectionId clientId, String const& reason
       locker.unlock();
       if (auto playerRevivePosition = currentWorld->playerRevivePosition(clientId))
         reviveWarp = WarpToWorld(currentWorldId, SpawnTargetPosition(*playerRevivePosition));
-      auto finalPackets = currentWorld->removeClient(clientId);
+      auto finalPackets = currentWorld->removeClient(clientId, reason);
       m_connectionServer->sendPackets(clientId, finalPackets);
       m_chatProcessor->leaveChannel(clientId, printWorldId(currentWorld->worldId()));
       locker.lock();
@@ -2507,7 +2507,7 @@ void UniverseServer::doDisconnection(ConnectionId clientId, String const& reason
     for (auto const& subWorldId : clientContext->subWorlds()) {
       auto currentWorld = clientContext->subWorld(subWorldId);
       locker.unlock();
-      auto finalPackets = currentWorld->removeClient(mainToSubWorldConnectionId(clientId));
+      auto finalPackets = currentWorld->removeClient(mainToSubWorldConnectionId(clientId), reason);
       m_connectionServer->sendPackets(clientId, finalPackets);
       locker.lock();
     }
