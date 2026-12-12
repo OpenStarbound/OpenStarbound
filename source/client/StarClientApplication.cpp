@@ -748,9 +748,12 @@ void ClientApplication::changeState(MainAppState newState) {
     String loadingCinematic = assets->json("/client.config:loadingCinematic").toString();
     m_cinematicOverlay->load(assets->json(loadingCinematic));
     if (!m_player->log()->introComplete()) {
-      String introCinematic = assets->json("/client.config:introCinematic").toString();
-      introCinematic = introCinematic.replaceTags(StringMap<String>{{"species", m_player->species()}});
-      m_player->setPendingCinematic(Json(introCinematic));
+      Json speciesIntroCinematic = assets->json("/client.config:speciesIntroCinematic");
+      String introCinematic = speciesIntroCinematic.getString(m_player->species(), speciesIntroCinematic.getString("default", ""));
+      if (!introCinematic.empty())
+        m_player->setPendingCinematic(Json(introCinematic));
+      else 
+        m_player->setPendingCinematic(Json());
     } else {
       m_player->setPendingCinematic(Json());
     }

@@ -292,12 +292,14 @@ void UniverseClient::update(float dt) {
         m_warpCinemaCancelTimer = GameTimer(assets->json("/client.config:playerWarpCinemaMinimumTime").toFloat());
 
         bool isDeploying = m_mainPlayer->isDeploying();
-        String cinematicJsonPath = isDeploying ? "/client.config:deployCinematic" : "/client.config:warpCinematic";
-        String cinematicAssetPath = assets->json(cinematicJsonPath).toString()
-        .replaceTags(StringMap<String>{{"species", m_mainPlayer->species()}});
-
-        Json cinematic = jsonMerge(assets->json(cinematicJsonPath + "Base"), assets->json(cinematicAssetPath));
-        m_mainPlayer->setPendingCinematic(cinematic);
+        Json speciesCinematicJson = assets->json(isDeploying ? "/client.config:speciesDeployCinematic" : "/client.config:speciesWarpCinematic");
+        String cinematicAssetPath = speciesCinematicJson.getString(m_mainPlayer->species(), speciesCinematicJson.getString("default", ""));
+        if (!cinematicAssetPath.empty()) {
+          Json cinematic = jsonMerge(assets->json(isDeploying ? "/client.config:deployCinematicBase" : "/client.config:warpCinematicBase"), assets->json(cinematicAssetPath));
+          m_mainPlayer->setPendingCinematic(cinematic);
+        } else {
+          m_mainPlayer->setPendingCinematic(Json());
+        }
       }
     }
   }
@@ -447,11 +449,12 @@ void UniverseClient::update(float dt) {
         m_respawning = false;
       } else if (!ownShip && !m_respawnWarped) {
         if (m_respawnTimer.time > 0.f) {
-          String cinematic = assets->json("/client.config:respawnCinematic").toString();
-          cinematic = cinematic.replaceTags(StringMap<String>{
-            {"species", m_mainPlayer->species()},
-            {"mode", PlayerModeNames.getRight(m_mainPlayer->modeType())}});
-          m_mainPlayer->setPendingCinematic(Json(std::move(cinematic)));
+          Json speciesRespawnCinematic = assets->json("/client.config:speciesRespawnCinematic");
+          String respawnCinematic = speciesRespawnCinematic.get(m_mainPlayer->species(), speciesRespawnCinematic.get("default", Json())).getString(PlayerModeNames.getRight(m_mainPlayer->modeType()), "");
+          if (!respawnCinematic.empty())
+            m_mainPlayer->setPendingCinematic(Json(respawnCinematic));
+          else 
+            m_mainPlayer->setPendingCinematic(Json());
         }
         m_respawnWarped = true;
         m_pendingWarp = WarpAlias::OwnShip;
