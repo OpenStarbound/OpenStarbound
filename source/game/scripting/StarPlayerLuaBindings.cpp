@@ -870,6 +870,12 @@ LuaCallbacks LuaBindings::makePlayerCallbacks(Player* player) {
     return numericalDirection(player->humanoid()->facingDirection());
   });
 
+  callbacks.registerCallback("interactWithEntity", [player](EntityId const& entityId) {
+    if (auto entity = player->world()->entity(entityId))
+      if (auto ie = as<InteractiveEntity>(entity))
+        return player->interactWithEntity(ie);
+  });
+
   return callbacks;
 }
 

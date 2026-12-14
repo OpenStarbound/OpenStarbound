@@ -597,6 +597,40 @@ LuaMethods<EntityContext> LuaUserDataMethods<EntityContext>::make() {
         }
     });
 
+    methods.registerMethod("humanoidIdentity",
+    [&](EntityContext const& context) -> Maybe<Json> {
+        auto const& entity = context.entity;
+        if (auto player = as<Player>(entity)) {
+            return player->humanoid()->identity().toJson();
+        } else if (auto npc = as<Npc>(entity)) {
+            return npc->humanoid()->identity().toJson();
+        } else {
+            return {};
+        }
+    });
+    methods.registerMethod("humanoidParameters",
+    [&](EntityContext const& context) -> Maybe<JsonObject> {
+        auto const& entity = context.entity;
+        if (auto player = as<Player>(entity)) {
+            return player->getHumanoidParameters();
+        } else if (auto npc = as<Npc>(entity)) {
+            return npc->getHumanoidParameters();
+        } else {
+            return {};
+        }
+    });
+    methods.registerMethod("humanoidConfig",
+    [&](EntityContext const& context, Maybe<bool> const& withOverrides) -> Maybe<Json> {
+        auto const& entity = context.entity;
+        if (auto player = as<Player>(entity)) {
+            return player->humanoid()->humanoidConfig(withOverrides.value());
+        } else if (auto npc = as<Npc>(entity)) {
+            return npc->humanoid()->humanoidConfig(withOverrides.value());
+        } else {
+            return {};
+        }
+    });
+
     // player methods
     methods.registerMethod("currency",
     [&](EntityContext const& context, String const& currencyType) -> Maybe<uint64_t> {
