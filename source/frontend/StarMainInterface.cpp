@@ -523,7 +523,7 @@ void MainInterface::handleInteractAction(InteractAction interactAction) {
     m_popupInterface->displayMessage(interactAction.data.getString("message"), interactAction.data.getString("title", ""), interactAction.data.getString("subtitle", ""), interactAction.data.optString("sound"));
   } else if (interactAction.type == InteractActionType::ScriptPane) {
     auto sourceEntity = interactAction.entityId;
-    auto unique = interactAction.data.getBool("uniqueSourceEntityPane", true);
+    auto unique = interactAction.data.getBool("dismissPaneFromSourceEntity", true);
     // dismiss if there's already a scriptpane open for this source entity
     if (sourceEntity != NullEntityId && unique && m_interactionScriptPanes.contains(sourceEntity) && m_paneManager.isDisplayed(m_interactionScriptPanes[sourceEntity]))
       m_paneManager.dismissPane(m_interactionScriptPanes[sourceEntity]);
