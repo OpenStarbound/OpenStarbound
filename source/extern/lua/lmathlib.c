@@ -469,7 +469,7 @@ static int math_random (lua_State *L) {
     case 1: {  /* only single limit */
       low = 1;
       up = luaL_checkinteger(L, 1);
-      if (up < 0) {  /* negative number as argument? */
+      if (up < 0) {  /* negative integer as argument? */
         low = up;
         up = -1;
       }
