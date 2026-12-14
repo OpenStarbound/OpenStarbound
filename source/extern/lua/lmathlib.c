@@ -466,10 +466,14 @@ static int math_random (lua_State *L) {
       lua_pushnumber(L, I2d(rv));  /* float between 0 and 1 */
       return 1;
     }
-    case 1: {  /* only upper limit */
+    case 1: {  /* only single limit */
       low = 1;
       up = luaL_checkinteger(L, 1);
-      if (up == 0) {  /* single 0 as argument? */
+      if (up < 0) {  /* negative number as argument? */
+        low = up;
+        up = -1;
+      }
+      else if (up == 0) {  /* single 0 as argument? */
         lua_pushinteger(L, I2UInt(rv));  /* full random integer */
         return 1;
       }
