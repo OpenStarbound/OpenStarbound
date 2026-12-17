@@ -103,6 +103,10 @@ public:
   LuaRootPtr luaRoot();
 
   bool reloadPlayer(Json const& data, Uuid const& uuid, bool resetInterfaces = false, bool showIndicator = false);
+
+  // Queues a player swap before entity update.
+  RpcPromise<bool> switchPlayerDeferred(Uuid const& uuid);
+
   bool switchPlayer(Uuid const& uuid);
   bool switchPlayer(size_t index);
   bool switchPlayer(String const& name);
@@ -211,6 +215,8 @@ private:
   
   mutable Mutex m_actionsMutex;
   List<UniverseAction> m_actions;
+
+  Maybe<pair<Uuid, RpcPromiseKeeper<bool>>> m_deferredSwap;
 };
 
 }

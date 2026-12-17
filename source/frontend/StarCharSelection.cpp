@@ -10,16 +10,16 @@
 namespace Star {
 
 CharSelectionPane::CharSelectionPane(PlayerStoragePtr playerStorage,
-    CreateCharCallback createCallback,
-    SelectCharacterCallback selectCallback,
-    DeleteCharacterCallback deleteCallback)
-  : m_playerStorage(playerStorage),
-    m_downScroll(0),
-    m_search(""),
-    m_filteredList({}),
-    m_createCallback(createCallback),
-    m_selectCallback(selectCallback),
-    m_deleteCallback(deleteCallback) {
+                                     CreateCharacterCallback createCallback,
+                                     SelectCharacterCallback selectCallback,
+                                     DeleteCharacterCallback deleteCallback)
+    : m_playerStorage(playerStorage),
+      m_downScroll(0),
+      m_search(""),
+      m_filteredList({}),
+      m_createCallback(createCallback),
+      m_selectCallback(selectCallback),
+      m_deleteCallback(deleteCallback) {
   auto& root = Root::singleton();
 
   GuiReader guiReader;
@@ -134,4 +134,13 @@ void CharSelectionPane::setReadOnly(bool readOnly) {
   findChild("createCharButton")->setVisibility(!(m_readOnly = readOnly));
 }
 
+void CharSelectionPane::setCreateCallback(CreateCharacterCallback callback) {
+  m_createCallback = callback;
+}
+void CharSelectionPane::setSelectCallback(SelectCharacterCallback callback) {
+  m_selectCallback = callback;
+}
+void CharSelectionPane::setDeleteCallback(DeleteCharacterCallback callback) {
+  m_deleteCallback = callback;
+}
 }

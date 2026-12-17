@@ -226,6 +226,12 @@ Returns the server's current player count and maximum players.
 
 ---
 
+#### `Json` universe.getPlayerSave(`Uuid` uuid)
+
+Returns the player save with the given uuid.
+
+---
+
 The following callbacks are only available on the client main thread.
 
 ---
@@ -278,5 +284,14 @@ Calls a function on the given universe client script context.
 #### `LuaValue` universe.callMainWorldScriptContext(`String` contextName, `String` function, [`LuaValue` args ...])
 
 Calls a function on the given script context on the client's main world.
+
+---
+
+#### `RpcPromise<bool>` universe.switchPlayer(`Uuid` uuid)
+
+Switches the player *soon*, but not immediately. The exact time this swap occurs is prior to world update, but after input handling.
+    Swaps uninitialize most player-related scripts and re-initialize them with the new character.
+The promise fulfills with `true` if the swap was successful, `false` if it is not.
+The promise fails if the swap is overridden by another call to this.
 
 
