@@ -120,6 +120,7 @@ public:
   CanvasWidgetPtr fetchCanvas(String const& canvasName, bool ignoreInterfaceScale = false);
 
   ClientCommandProcessorPtr commandProcessor() const;
+  UniverseClientPtr client() const;
 
   struct ScriptPaneInfo {
     ScriptPanePtr scriptPane;

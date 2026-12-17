@@ -1,15 +1,21 @@
 #include "StarUniverseClientLuaBindings.hpp"
 #include "StarJsonExtra.hpp"
-#include "StarWarping.hpp"
 #include "StarLuaGameConverters.hpp"
+#include "StarPlayerStorage.hpp"
 #include "StarUniverseClient.hpp"
+#include "StarWarping.hpp"
 #include "StarWorldTemplate.hpp"
 
 namespace Star {
 
 LuaCallbacks LuaBindings::makeUniverseClientThreadCallbacks(UniverseClient* universe) {
   LuaCallbacks callbacks;
-  
+
+  // PlayerStorage already uses mutexes, so this method is thread safe.
+  callbacks.registerCallback("getPlayerSave", [universe](String const& uuid) -> Maybe<Json> {
+    return universe->playerStorage()->maybeGetPlayerData(Uuid(uuid));
+  });
+
   callbacks.registerCallback("sendOwnUniverseMessage", [universe](String const& message, LuaVariadic<Json> args) -> RpcPromise<Json> {
     auto pair = RpcPromise<Json>::createPair();
     universe->passMessage({message,JsonArray::from(std::move(args)),pair.second});
@@ -102,7 +108,12 @@ LuaCallbacks LuaBindings::makeUniverseClientThreadCallbacks(UniverseClient* univ
 
 LuaCallbacks LuaBindings::makeUniverseClientCallbacks(UniverseClient* universe) {
   LuaCallbacks callbacks = makeUniverseClientThreadCallbacks(universe);
-  
+
+  // Swaps at a good opportunity.
+  callbacks.registerCallback("switchPlayer", [universe](String const& uuid) -> RpcPromise<bool> {
+    return universe->switchPlayerDeferred(Uuid(uuid));
+  });
+
   callbacks.registerCallback("subWorldActive", [universe](String const& worldId) -> bool {
     return universe->subWorldExistsOnWorld(parseWorldId(worldId));
   });

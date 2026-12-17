@@ -9,17 +9,21 @@ STAR_CLASS(PlayerStorage);
 
 class CharSelectionPane : public Pane {
 public:
-  typedef function<void()> CreateCharCallback;
+  typedef function<void()> CreateCharacterCallback;
   typedef function<void(PlayerPtr const&)> SelectCharacterCallback;
   typedef function<void(Uuid)> DeleteCharacterCallback;
 
-  CharSelectionPane(PlayerStoragePtr playerStorage, CreateCharCallback createCallback,
-      SelectCharacterCallback selectCallback, DeleteCharacterCallback deleteCallback);
+  CharSelectionPane(PlayerStoragePtr playerStorage, CreateCharacterCallback createCallback,
+                    SelectCharacterCallback selectCallback, DeleteCharacterCallback deleteCallback);
 
   bool sendEvent(InputEvent const& event) override;
   void show() override;
   void updateCharacterPlates();
   void setReadOnly(bool readOnly);
+
+  void setCreateCallback(CreateCharacterCallback callback);
+  void setSelectCallback(SelectCharacterCallback callback);
+  void setDeleteCallback(DeleteCharacterCallback callback);
 
 private:
   void shiftCharacters(int movement);
@@ -31,7 +35,7 @@ private:
   List<Uuid> m_filteredList;
   bool m_readOnly = false;
 
-  CreateCharCallback m_createCallback;
+  CreateCharacterCallback m_createCallback;
   SelectCharacterCallback m_selectCallback;
   DeleteCharacterCallback m_deleteCallback;
 };
