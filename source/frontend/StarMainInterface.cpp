@@ -1023,6 +1023,10 @@ ClientCommandProcessorPtr MainInterface::commandProcessor() const {
   return m_clientCommandProcessor;
 }
 
+UniverseClientPtr MainInterface::client() const {
+  return m_client;
+}
+
 // For when the player swaps characters. We need to completely reload ScriptPanes,
 // because a lot of ScriptPanes do not expect the character to suddenly change and may break or spill data over.
 void MainInterface::takeScriptPanes(List<ScriptPaneInfo>& out) {

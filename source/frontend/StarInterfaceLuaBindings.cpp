@@ -1,12 +1,14 @@
 #include "StarInterfaceLuaBindings.hpp"
-#include "StarWidgetLuaBindings.hpp"
+#include "StarCharSelection.hpp"
+#include "StarChat.hpp"
+#include "StarClientCommandProcessor.hpp"
+#include "StarGuiContext.hpp"
 #include "StarJsonExtra.hpp"
 #include "StarLuaGameConverters.hpp"
 #include "StarMainInterface.hpp"
-#include "StarGuiContext.hpp"
-#include "StarChat.hpp"
+#include "StarPlayer.hpp"
 #include "StarUniverseClient.hpp"
-#include "StarClientCommandProcessor.hpp"
+#include "StarWidgetLuaBindings.hpp"
 
 namespace Star {
 
@@ -46,6 +48,37 @@ LuaCallbacks LuaBindings::makeInterfaceCallbacks(MainInterface* mainInterface) {
     mainInterface->queueMessage(message, cooldown, springState.value(0));
   });
 
+  callbacks.registerCallback("selectPlayer", [mainInterface]() -> RpcPromise<String> {
+    // Returns a player UUID, for use with UniverseClient callbacks
+    // could be improved:
+    // - optionally allow selection of dead players?
+    // - maybe make a callback-based variant of this that calls a Lua function on selected players instead, to allow selecting multiple?
+
+    auto promisePair = RpcPromise<String>::createPair();
+    auto promise = promisePair.first;
+    auto keeper = make_shared<RpcPromiseKeeper<String>>(promisePair.second);
+
+    auto charSelectionMenu = make_shared<CharSelectionPane>(mainInterface->client()->playerStorage(), [=]() {}, [=](PlayerPtr) {}, [=](Uuid) {});
+
+    // callback has to be defined late in order to dismiss the pane in it
+    // dismissPane needs a shared pointer, so give a weak pointer (otherwise lambda would keep the menu in memory)
+    charSelectionMenu->setSelectCallback([mainInterface, keeper, ptr = asWeak(charSelectionMenu)](PlayerPtr player) {
+      keeper->fulfill(player->uuid().hex());
+      mainInterface->paneManager()->dismissPane(ptr.lock());
+    });
+
+    charSelectionMenu->setReadOnly(true);
+    charSelectionMenu->setAnchor(PaneAnchor::Center);
+    charSelectionMenu->unlockPosition();
+    auto backgrounds = charSelectionMenu->getBG();
+    backgrounds.header = std::move(backgrounds.body);
+    charSelectionMenu->setBG(backgrounds);
+    mainInterface->paneManager()->displayPane(PaneLayer::Window, charSelectionMenu, [keeper, promise](PanePtr const&) {
+      if (!promise.finished())
+        keeper->fail("Menu dismissed.");
+    });
+    return promise;
+  });
 
   return callbacks;
 }

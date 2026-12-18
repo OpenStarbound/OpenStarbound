@@ -69,3 +69,10 @@ Binds the canvas widget on the main interface with the specified name as userdat
 #### `float` interface.scale()
 
 Returns the scale used for interfaces.
+
+---
+
+#### `RpcPromise<Uuid>` interface.selectPlayer()
+
+Opens the character selection pane, allowing one character to be selected. The returned promise is fulfilled with the UUID of the selected character.
+The promise fails if the pane is closed without selecting a character.
