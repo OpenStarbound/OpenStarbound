@@ -267,8 +267,9 @@ void UniverseClient::update(float dt) {
     return;
 
   if (m_deferredSwap) {
-    m_deferredSwap->second.fulfill(switchPlayer(m_deferredSwap->first));
+    auto swap = std::move(*m_deferredSwap);
     m_deferredSwap.reset();
+    swap.second.fulfill(switchPlayer(swap.first));
   }
 
   if (!m_warping && !m_pendingWarp) {
@@ -1148,6 +1149,8 @@ void UniverseClient::reset() {
   m_celestialDatabase.reset();
   m_clientContext.reset();
   m_teamClient.reset();
+  if (m_deferredSwap)
+    m_deferredSwap->second.fail("Client reset.");
   m_deferredSwap.reset();
   m_warping.reset();
   m_respawning = m_respawnWarped = false;
