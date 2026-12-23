@@ -118,3 +118,23 @@ TEST(ModStorageTest, FileNames) {
   }
   File::removeDirectoryRecursive(dir);
 }
+
+TEST(ModStorageTest, KeysCannotInjectValues) {
+  auto dir = File::temporaryDirectory();
+  String path = File::relativeTo(dir, "modstorage");
+  String key = "value.\":true,\"a\":12,\"junk";
+  {
+    ModStorage storage(path);
+    storage.set("mod", key, true);
+  }
+  for (int i = 0; i < 2; ++i) {
+    ModStorage storage(path);
+    EXPECT_EQ(storage.keys("mod").size(), (size_t)(1 + i));
+    EXPECT_EQ(storage.get("mod", key), Json(true));
+    EXPECT_EQ(storage.get("mod", "a"), Json());
+
+    // Writing again must not pile anything up.
+    storage.set("mod", "other", 1);
+  }
+  File::removeDirectoryRecursive(dir);
+}

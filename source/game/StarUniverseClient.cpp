@@ -266,6 +266,12 @@ void UniverseClient::update(float dt) {
   if (!isConnected())
     return;
 
+  if (m_deferredSwap) {
+    auto swap = std::move(*m_deferredSwap);
+    m_deferredSwap.reset();
+    swap.second.fulfill(switchPlayer(swap.first));
+  }
+
   if (!m_warping && !m_pendingWarp) {
     if (auto playerWarp = m_mainPlayer->pullPendingWarp())
       warpPlayer(parseWarpAction(playerWarp->action), (bool)playerWarp->animation, playerWarp->animation.value("default"), playerWarp->deploy);
@@ -746,6 +752,14 @@ bool UniverseClient::reloadPlayer(Json const& data, Uuid const&, bool resetInter
   return true;
 }
 
+RpcPromise<bool> UniverseClient::switchPlayerDeferred(Uuid const& uuid) {
+  if (m_deferredSwap)
+    m_deferredSwap->second.fail("Swap overridden.");
+  auto p = RpcPromise<bool>::createPair();
+  m_deferredSwap = make_pair(uuid, p.second);
+  return p.first;
+}
+
 bool UniverseClient::switchPlayer(Uuid const& uuid) {
   if (uuid == mainPlayer()->uuid())
     return false;
@@ -1135,6 +1149,9 @@ void UniverseClient::reset() {
   m_celestialDatabase.reset();
   m_clientContext.reset();
   m_teamClient.reset();
+  if (m_deferredSwap)
+    m_deferredSwap->second.fail("Client reset.");
+  m_deferredSwap.reset();
   m_warping.reset();
   m_respawning = m_respawnWarped = false;
 
@@ -1150,6 +1167,7 @@ void UniverseClient::reset() {
   RecursiveMutexLocker messageLocker(m_messageMutex);
   m_universeMessageResponses = {};
   m_universeMessagePromises = {};
+
   messageLocker.unlock();
 }
 

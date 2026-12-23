@@ -304,6 +304,11 @@ elseif(STAR_COMPILER_CLANG)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Wuninitialized -Wno-parentheses-equality -Wno-deprecated-declarations -Wno-nan-infinity-disabled -Wno-unknown-warning-option")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -Wall -Wextra -Wuninitialized -Wno-parentheses-equality -Wno-deprecated-declarations -Wno-nan-infinity-disabled -Wno-unknown-warning-option")
 
+  # -ffast-math lets newer Clang turn divisions into reciprocal estimates (rcpps). Those differ between CPUs and
+  # change what image directives draw (the bilinear ?scale in particular), so keep divisions exact.
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mrecip=none")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mrecip=none")
+
   if(STAR_SYSTEM_MACOS)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -stdlib=libc++")
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-export_dynamic")
