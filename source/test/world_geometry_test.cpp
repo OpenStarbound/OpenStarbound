@@ -41,4 +41,11 @@ TEST(WorldGeometryTest, All) {
   EXPECT_TRUE(geom.polyIntersectsPoly(shapeC, shapeC2));
   EXPECT_TRUE(geom.polyContains(shapeC, Vec2F(0, 0)));
   EXPECT_TRUE(fabs(geom.polyOverlapArea(shapeC, shapeC2) - 4) < 0.0001f);
+
+  // Overlap areas must stay accurate far from the origin.
+  WorldGeometry bigGeom(Vec2U(300000, 60000));
+  PolyF farA = {{35000.3f, 40000.7f}, {35004.3f, 40000.7f}, {35004.3f, 40004.7f}, {35000.3f, 40004.7f}};
+  PolyF farB = {{35001.3f, 40001.7f}, {35003.3f, 40001.7f}, {35003.3f, 40003.7f}, {35001.3f, 40003.7f}};
+  EXPECT_TRUE(fabs(bigGeom.polyOverlapArea(farA, farB) - 4) < 0.01f);
+  EXPECT_TRUE(fabs(farA.convexArea() - 16) < 0.01f);
 }

@@ -278,13 +278,19 @@ bool Polygon<DataType>::isConvex() const {
 
 template <typename DataType>
 float Polygon<DataType>::convexArea() const {
-  float area = 0.0f;
+  if (m_vertexes.empty())
+    return 0.0f;
+
+  // Measure from the first vertex, cross products of raw coordinates lose
+  // all their precision far from the origin.
+  Vertex const& origin = m_vertexes[0];
+  double area = 0.0;
   for (size_t i = 0; i < m_vertexes.size(); ++i) {
-    Vertex const& v1 = m_vertexes[i];
-    Vertex const& v2 = i == m_vertexes.size() - 1 ? m_vertexes[0] : m_vertexes[i + 1];
-    area += 0.5f * (v1[0] * v2[1] - v1[1] * v2[0]);
+    Vertex v1 = m_vertexes[i] - origin;
+    Vertex v2 = (i == m_vertexes.size() - 1 ? m_vertexes[0] : m_vertexes[i + 1]) - origin;
+    area += 0.5 * ((double)v1[0] * v2[1] - (double)v1[1] * v2[0]);
   }
-  return area;
+  return (float)area;
 }
 
 template <typename DataType>
