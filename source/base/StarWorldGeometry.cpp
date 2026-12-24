@@ -264,8 +264,15 @@ bool WorldGeometry::polyContains(PolyF const& poly, Vec2F const& pos) const {
 float WorldGeometry::polyOverlapArea(PolyF const& poly1, PolyF const& poly2) const {
   float area = 0.0f;
   for (auto const& p1 : splitPoly(poly1)) {
-    for (auto const& p2 : splitPoly(poly2))
-      area += PolyF::clip(p1, p2).convexArea();
+    for (auto const& p2 : splitPoly(poly2)) {
+      // Clip in a local frame, float precision is poor at large coordinates.
+      Vec2F origin = p2.sides() > 0 ? p2.vertexes()[0] : Vec2F();
+      PolyF local1 = p1;
+      PolyF local2 = p2;
+      local1.translate(-origin);
+      local2.translate(-origin);
+      area += PolyF::clip(local1, local2).convexArea();
+    }
   }
   return area;
 }
