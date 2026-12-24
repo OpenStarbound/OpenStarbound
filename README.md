@@ -108,6 +108,7 @@ Note: Mods that use StarExtensions features often work with OpenStarbound, StarE
   * Compound operators (`+=`, `-=`, `*=`, `%=`, `/=`, `//=`, `..=`, `<<=`, `>>=`, `&=`, `|=`).
   * Safe table navigation (`?.`,`?[`).
   * `defer` statement.
+  * Binary literals (`0b` or `0B` as the prefix).
 
 **Discord:** reverse the text in the image and you will have the invite code (this is to prevent spam bots)
 
