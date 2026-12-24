@@ -1,7 +1,7 @@
 ---@meta
 
 --- songbook API
----@class songbook
+---@class OpenStarboundSongbook
 songbook = {}
 
 --- Returns a string containing the instrumentalist's current band. Defaults to `""`. ---
@@ -11,11 +11,9 @@ function songbook.band() end
 --- Returns the notes of the song currently being played. ---
 ---@return song
 function songbook.song() end
-
---- Must be called repeatedly while the instrument is equipped to signal that it is still in use. Sets the instrument type and the world position the sound plays from. If a song is active, this also resets the idle cooldown that would otherwise stop playback. ---
+--- Updates the instrument and the position of the instrumentalist and keeps the playback alive. Has to be called regularly while the song is playing, otherwise the playback stops after a few updates. ---
 ---@param instrument string
 ---@param position Vec2F
----@return void
 function songbook.keepAlive(instrument, position) end
 
 --- Causes the instrumentalist to stop playing. ---
@@ -29,11 +27,9 @@ function songbook.active() end
 --- Returns whether the instrumentalist is currently performing part of a song. ---
 ---@return boolean
 function songbook.instrumentPlaying() end
-
---- Starts playing `song`, stopping any already playing. `song` is a JSON object whose `abc` field holds the song in ABC notation. `timeSource` is an identifier for synchronising playback, so instrumentalists that use the same `timeSource` share a clock to play in sync. If it is empty, a random one is generated. ---
----@param song Json
+--- Starts playing the specified song. `timeSource` is the name of the band to synchronize playback with. ---
+---@param song Song
 ---@param timeSource string
----@return void
 function songbook.play(song, timeSource) end
 
 --- Returns the type of instrument last played, as determined by the instrument's `kind` value. Defaults to `""`.

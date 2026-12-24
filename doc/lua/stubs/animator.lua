@@ -19,7 +19,7 @@ function animator.animationState(stateType) end
 --- Returns the value of the specified property for a state type. ---
 ---@param stateType string
 ---@param propertyName string
----@return Json
+---@return JsonValue
 function animator.animationStateProperty(stateType, propertyName) end
 
 --- Sets a global animator tag. A global tag replaces any tag <tagName> with the specified tagValue across all animation parts. ---
@@ -118,7 +118,7 @@ function animator.setParticleEmitterEmissionRate(emitterName, emissionRate) end
 
 --- Sets the amount of each particle the emitter will emit when using burstParticleEmitter. ---
 ---@param emitterName string
----@param burstCount unsigned
+---@param burstCount number
 ---@return void
 function animator.setParticleEmitterBurstCount(emitterName, burstCount) end
 
@@ -160,7 +160,7 @@ function animator.hasSound(soundName) end
 
 --- Sets the list of sound assets to pick from when playing a sound. ---
 ---@param soundName string
----@param soundPool List<String>
+---@param soundPool string[]
 ---@return void
 function animator.setSoundPool(soundName, soundPool) end
 
@@ -216,17 +216,17 @@ function animator.partPoly(partName, propertyName) end
 --- Returns an animation part property without applying any transformations. ---
 ---@param partName string
 ---@param propertyName string
----@return Json
+---@return JsonValue
 function animator.partProperty(partName, propertyName) end
 
 --- Applies the specified part's transformation on the given point. ---
----@param partName string
 ---@param point Vec2F
----@return Json
-function animator.transformPoint(partName, point) end
+---@param partName string
+---@return Vec2F
+function animator.transformPoint(point, partName) end
 
 --- Applies the specified part's transformation on the given poly.
----@param partName string
 ---@param poly PolyF
----@return Json
-function animator.transformPoly(partName, poly) end
+---@param partName string
+---@return PolyF
+function animator.transformPoly(poly, partName) end

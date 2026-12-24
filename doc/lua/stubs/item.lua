@@ -61,15 +61,15 @@ function item.rarityString() end
 function item.price() end
 
 --- Returns the item fuel amount. ---
----@return unsigned
+---@return number
 function item.fuelAmount() end
 
 --- Returns a list of the item's icon drawables. ---
----@return Json
+---@return Drawable[]
 function item.iconDrawables() end
 
 --- Returns a list of the item's itemdrop drawables. ---
----@return Json
+---@return Drawable[]
 function item.dropDrawables() end
 
 --- Returns the item's configured large image, if any. ---
@@ -97,7 +97,7 @@ function item.twoHanded() end
 function item.timeToLive() end
 
 --- Returns a list of the blueprints learned on picking up this item. ---
----@return Json
+---@return ItemDescriptor[]
 function item.learnBlueprintsOnPickup() end
 
 --- Returns whether the set of item tags for this item contains the specified tag. ---
@@ -106,5 +106,5 @@ function item.learnBlueprintsOnPickup() end
 function item.hasItemTag(itemTag) end
 
 --- Returns a list of quests acquired on picking up this item.
----@return Json
+---@return table<string, JsonValue>[]
 function item.pickupQuestTemplates() end

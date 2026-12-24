@@ -1,7 +1,7 @@
 ---@meta
 
 --- pane API
----@class pane
+---@class ContainerPane
 pane = {}
 
 --- Returns the entity id of the container that this pane is connected to. ---

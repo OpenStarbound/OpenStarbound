@@ -6,13 +6,13 @@ status = {}
 
 --- Returns the value assigned to the specified status property. If there is no value set, returns default. ---
 ---@param name string
----@param default Json
----@return Json
+---@param default JsonValue
+---@return JsonValue
 function status.statusProperty(name, default) end
 
 --- Sets a status property to the specified value. ---
 ---@param name string
----@param value Json
+---@param value JsonValue
 ---@return void
 function status.setStatusProperty(name, value) end
 
@@ -27,7 +27,7 @@ function status.stat(statName) end
 function status.statPositive(statName) end
 
 --- Returns a list of the names of all the configured resources; ---
----@return List<String>
+---@return string[]
 function status.resourceNames() end
 
 --- Returns whether the specified resource exists in this status controller. ---
@@ -119,24 +119,24 @@ function status.modifyResourcePercentage(resourceName, value) end
 
 --- Returns a list of the currently active persistent effects in the specified effect category. ---
 ---@param effectCategory string
----@return JsonArray
+---@return (string | StatModifier)[]
 function status.getPersistentEffects(effectCategory) end
 
 --- Adds a status effect to the specified effect category. ---
 ---@param effectCategory string
----@param effect Json
+---@param effect string | StatModifier
 ---@return void
 function status.addPersistentEffect(effectCategory, effect) end
 
 --- Adds a list of effects to the specified effect category. ---
 ---@param effectCategory string
----@param effects JsonArray
+---@param effects (string | StatModifier)[]
 ---@return void
 function status.addPersistentEffects(effectCategory, effects) end
 
 --- Sets the list of effects of the specified effect category. Replaces the current list active effects. ---
 ---@param effectCategory string
----@param effects JsonArray
+---@param effects (string | StatModifier)[]
 ---@return void
 function status.setPersistentEffects(effectCategory, effects) end
 
@@ -157,7 +157,7 @@ function status.clearAllPersistentEffects() end
 function status.addEphemeralEffect(effectName, duration, sourceEntity) end
 
 --- Adds a list of unique status effects. Optionally with a source entity id. Unique status effects can be specified either as a string, "myuniqueeffect", or as a table, {effect = "myuniqueeffect", duration = 5}. Remember that this function takes a `list` of these effect descriptors. This is a valid list of effects: { "myuniqueeffect", {effect = "myothereffect", duration = 5} } ---
----@param effects JsonArray
+---@param effects (string | { effect: string, duration?: number })[]
 ---@param sourceEntity EntityId
 ---@return void
 function status.addEphemeralEffects(effects, sourceEntity) end
@@ -171,8 +171,8 @@ function status.removeEphemeralEffect(effectName) end
 ---@return void
 function status.clearEphemeralEffects() end
 
---- Returns a list of two element tables describing all unique status effects currently active on the status controller. Each entry consists of the `String` name of the effect and a `float` between 0 and 1 indicating the remaining portion of that effect's duration. ---
----@return JsonArray
+--- Returns the active unique status effects. Each entry contains the effect name and, for timed effects, the remaining fraction of its duration. ---
+---@return table<integer, [string, number?]>
 function status.activeUniqueStatusEffectSummary() end
 
 --- Returns `true` if the specified unique status effect is currently active and `false` otherwise. ---

@@ -6,5 +6,5 @@
 ---@param source string
 ---@param name string
 ---@param env LuaValue
----@return Maybe<LuaFunction>, Maybe<String>
+---@return LuaFunction?, string?
 function loadstring(source, name, env) end

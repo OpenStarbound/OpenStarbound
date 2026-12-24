@@ -1,7 +1,7 @@
 ---@meta
 
 --- widget API
----@class widget
+---@class OpenStarboundWidget
 widget = {}
 
 --- Gets the hint text of a TextBoxWidget. ---
@@ -36,7 +36,7 @@ function widget.setSliderRange(widgetName, minimum, maximum, step) end
 
 --- Sets the full image set of a ImageStretchWidget. ```lua { ["begin"] = "image.png", ["inner"] = "image.png", ["end"] = "image.png" } ``` --- ### FlowLayout helpers
 ---@param widgetName string
----@param imageStretchSet Json
+---@param imageStretchSet JsonValue
 ---@return void
 function widget.setImageStretchSet(widgetName, imageStretchSet) end
 
@@ -51,3 +51,18 @@ function widget.addFlowImage(widgetName, childName, imagePath) end
 ---@param widgetName string
 ---@return void
 function widget.clearListSelected(widgetName) end
+
+--- Gets the maximum scroll position of a ScrollArea widget. This is the maximum offset that can be scrolled to. Returns `nil` if the widget is not a ScrollArea.
+---@param widgetName string
+---@return Vec2I?
+function widget.getMaxScrollPosition(widgetName) end
+
+--- Gets the current scroll offset of a ScrollArea widget. Returns `nil` if the widget is not a ScrollArea. ---
+---@param widgetName string
+---@return Vec2I?
+function widget.getScrollOffset(widgetName) end
+
+--- Sets the current scroll offset of a ScrollArea widget. ---
+---@param widgetName string
+---@param offset Vec2I
+function widget.setScrollOffset(widgetName, offset) end

@@ -13,11 +13,11 @@ function monster.type() end
 function monster.seed() end
 
 --- Returns a table of the monster's unique (override) parameters. ---
----@return Json
+---@return JsonValue
 function monster.uniqueParameters() end
 
 --- Returns the monster's family index. ---
----@return unsigned
+---@return number
 function monster.familyIndex() end
 
 --- Returns the monster's level. ---
@@ -30,12 +30,12 @@ function monster.level() end
 function monster.setDamageOnTouch(enabled) end
 
 --- Sets the monster's active damage sources (or clears them if unspecified). ---
----@param damageSources List<DamageSource>
+---@param damageSources DamageSource[]
 ---@return void
 function monster.setDamageSources(damageSources) end
 
 --- Sets the monster's active damage parts. Damage parts must be defined in the monster's configuration parameters. A damage part specifies a damage source and an animation part to anchor the damage source to. The anchor part's transformation will be applied to the damage source's damage poly, and if a vector, the damage source's knockback. ```js "animationDamageParts" : { "beam" : { "anchorPart" : "partName", // animation part to anchor the damage source to "checkLineCollision" : false, // optional, if the damage source is a line, check for collision along the line "bounces" : 0, // optional, if the damage source is a line and it checks for collision "damageSource" : { "line" : [ [0.0, 0.0], [5.0, 0.0] ], "damage" : 10, "damageSourceKind" : "default", "teamType" : "enemy", "teamNumber" : 2 } } } ``` ```lua monster.setDamageParts({"beam"}) -- sets the "beam" damage part active ``` ---
----@param damageParts StringSet
+---@param damageParts string[]
 ---@return void
 function monster.setDamageParts(damageParts) end
 
@@ -44,8 +44,8 @@ function monster.setDamageParts(damageParts) end
 ---@return void
 function monster.setAggressive(aggressive) end
 
---- Sets the monster's drop pool, which determines the items that it will drop on death. This can be specified as the `String` name of a treasure pool, or as a `Map<String, String>` to specify different drop pools for different damage types. If specified as a map, the pool should contain a "default" entry for unhandled damage types. ---
----@param dropPool Json
+--- Sets the monster's drop pool, which determines the items that it will drop on death. This can be specified as the `string` name of a treasure pool, or as a `table<string, string>` to specify different drop pools for different damage types. If specified as a map, the pool should contain a "default" entry for unhandled damage types. ---
+---@param dropPool string|table<string, string>
 ---@return void
 function monster.setDropPool(dropPool) end
 
@@ -74,7 +74,7 @@ function monster.setDeathParticleBurst(particleEmitter) end
 function monster.setDeathSound(sound) end
 
 --- Sets a list of physics force regions that the monster will project, used for applying forces to other nearby entities. Set an empty list to clear the force regions. ---
----@param forceRegions List<PhysicsForceRegion>
+---@param forceRegions PhysicsForceRegion[]
 ---@return void
 function monster.setPhysicsForces(forceRegions) end
 
@@ -90,14 +90,14 @@ function monster.setDisplayNametag(enabled) end
 
 --- Causes the monster to say the line, optionally replacing any specified tags in the text. Returns `true` if anything is said (i.e. the line is not empty) and `false` otherwise. ---
 ---@param line string
----@param tags Map<String, String>
+---@param tags table<string, string>
 ---@return boolean
 function monster.say(line, tags) end
 
 --- Similar to monster.say, but uses a portrait chat bubble with the specified portrait image. ---
 ---@param line string
 ---@param portrait string
----@param tags Map<String, String>
+---@param tags table<string, string>
 ---@return boolean
 function monster.sayPortrait(line, portrait, tags) end
 
@@ -123,6 +123,6 @@ function monster.setInteractive(interactive) end
 
 --- Sets a networked scripted animator parameter to be used in a client side rendering script using animationConfig.getParameter.
 ---@param key string
----@param value Json
+---@param value JsonValue
 ---@return void
 function monster.setAnimationParameter(key, value) end

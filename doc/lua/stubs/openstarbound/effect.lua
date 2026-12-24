@@ -1,7 +1,7 @@
 ---@meta
 
 --- effect API
----@class effect
+---@class OpenStarboundEffect
 effect = {}
 
 --- Returns the effect asset name associated with the unique effect instance. ---

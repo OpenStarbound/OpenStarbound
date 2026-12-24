@@ -1,7 +1,7 @@
 ---@meta
 
 --- mcontroller API
----@class mcontroller
+---@class ActorMovementController
 mcontroller = {}
 
 --- Returns a rect containing the entire collision of the movement controller, in local coordinates. ---

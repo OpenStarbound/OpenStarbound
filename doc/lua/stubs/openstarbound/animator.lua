@@ -1,7 +1,7 @@
 ---@meta
 
 --- animator API
----@class animator
+---@class OpenStarboundAnimator
 animator = {}
 
 --- True if the animator is flipped.
@@ -18,50 +18,50 @@ function animator.animationRate() end
 
 --- Sets a global animator tag. A global tag replaces any tag <tagName> with the specified tagValue across all animation parts. If tagValue is nothing, then the tag will be removed, empty global tags default to `default`.
 ---@param tagName string
----@param tagValue Maybe<String>
+---@param tagValue string?
 ---@return void
 function animator.setGlobalTag(tagName, tagValue) end
 
 --- Sets a local animator tag. A part tag replaces any tag <tagName> with the specified tagValue in the partType animation part only. If tagValue is nothing, then the tag will be removed, therefore reverting back to inheriting the global tag, empty global tags default to `default`.
 ---@param partType string
 ---@param tagName string
----@param tagValue Maybe<String>
+---@param tagValue string?
 ---@return void
 function animator.setPartTag(partType, tagName, tagValue) end
 
---- Sets an animator tag. A tag replaces any tag <tagName> with the specified tagValue across all animation parts. If tagValue is nothing, then the tag will be removed, inheriting from part and global tags again, empty global tags default to `default`. Local tags are not networked, they are intended for use in client animation scripts. --- ### `String` animator.applyPartTags(`String` part, `String` input) Returns the input string with the animation tags for the specified part applied to it. ---
+--- Sets an animator tag. A tag replaces any tag <tagName> with the specified tagValue across all animation parts. If tagValue is nothing, then the tag will be removed, inheriting from part and global tags again, empty global tags default to `default`. Local tags are not networked, they are intended for use in client animation scripts. --- ### `string` animator.applyPartTags(`string` part, `string` input) Returns the input string with the animation tags for the specified part applied to it. ---
 ---@param tagName string
----@param tagValue Maybe<String>
+---@param tagValue string?
 ---@return void
 function animator.setLocalTag(tagName, tagValue) end
 
 --- Returns the value of the specified property for a state type. If **state** and **frame** are supplied, the value for that specific state and frame is returned, even if that state is not active.
 ---@param stateType string
 ---@param propertyName string
----@param state Maybe<String>
----@param frame Maybe<int>
----@return Json
+---@param state string?
+---@param frame int?
+---@return JsonValue
 function animator.animationStateProperty(stateType, propertyName, state, frame) end
 
 --- Returns the value of the specified property of the next frame for a state type. ---
 ---@param stateType string
 ---@param propertyName string
----@return Json
+---@return JsonValue
 function animator.animationStateNextProperty(stateType, propertyName) end
 
 --- Returns an animation part property without applying any transformations. If **stateType**, **state**, and **frame** are supplied, the value for that specific state and frame is returned, even if that state is not active.
 ---@param partName string
 ---@param propertyName string
----@param stateType Maybe<String>
----@param state Maybe<String>
----@param frame Maybe<int>
----@return Json
+---@param stateType string?
+---@param state string?
+---@param frame int?
+---@return JsonValue
 function animator.partProperty(partName, propertyName, stateType, state, frame) end
 
 --- Returns an animation part property of the next frame without applying any transformations. ---
 ---@param partName string
 ---@param propertyName string
----@return Json
+---@return JsonValue
 function animator.partNextProperty(partName, propertyName) end
 
 --- Sets an animation state. If startNew is true, restart the animation loop if it's already active. Returns whether the state was set. If reverse is true, the animation will play backwards, starting at the final frame and decrementing towards the first.
@@ -117,19 +117,19 @@ function animator.animationStateReverse(stateType) end
 
 --- Returns true if the animator has the stateType. If **state** is valid, then it will only return true if the state also exists. ---
 ---@param stateType string
----@param state Maybe<String>
+---@param state string?
 ---@return boolean
 function animator.hasState(stateType, state) end
 
 --- Returns the animation cycle of the current animation for stateType. If **state** is valid, then it will return the animation cycle of that state instead.
 ---@param stateType string
----@param state Maybe<String>
+---@param state string?
 ---@return number
 function animator.stateCycle(stateType, state) end
 
 --- Returns the number of frames of the current animation for stateType. If **state** is valid, then it will return the number of frames of that state instead. ---
 ---@param stateType string
----@param state Maybe<String>
+---@param state string?
 ---@return number
 function animator.stateFrames(stateType, state) end
 
@@ -206,12 +206,12 @@ function animator.getLocalTransformationGroup(transformationGroup) end
 
 --- Adds the list of drawables attached to the specified part. These drawables inherit all transformations from the part they are attached to. These are not networked, intended for use in client animation scripts.
 ---@param part string
----@param drawables List<Drawable>
+---@param drawables Drawable[]
 ---@return void
 function animator.addPartDrawables(part, drawables) end
 
 --- Overwrites the list of drawables attached to the specified part. These drawables inherit all transformations from the part they are attached to. These are not networked, intended for use in client animation scripts. ---
 ---@param part string
----@param drawables List<Drawable>
+---@param drawables Drawable[]
 ---@return void
 function animator.setPartDrawables(part, drawables) end

@@ -1,7 +1,7 @@
 ---@meta
 
 --- camera API
----@class camera
+---@class OpenStarboundCamera
 camera = {}
 
 --- Returns the center world position of the camera. ---

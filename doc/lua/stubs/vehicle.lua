@@ -46,7 +46,7 @@ function vehicle.setLoungeDance(loungeName, dance) end
 
 --- Sets the list of status effects to be applied to entities occupying the specified lounge position. To clear the effects, set an empty list. ---
 ---@param loungeName string
----@param statusEffects JsonArray
+---@param statusEffects (string | StatModifier)[]
 ---@return void
 function vehicle.setLoungeStatusEffects(loungeName, statusEffects) end
 

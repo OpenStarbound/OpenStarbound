@@ -1,7 +1,7 @@
 ---@meta
 
 --- itemDrop API
----@class itemDrop
+---@class OpenStarboundItemDrop
 itemDrop = {}
 
 --- If the item drop is in the middle of being picked up, returns the entity it is being picked up by. ---
@@ -27,10 +27,10 @@ function itemDrop.intangibleTime() end
 function itemDrop.setIntangibleTime(intangibleTime) end
 
 --- Returns the mode override. Can be Intangible, Available, Taken, and Dead. Returns nil if there is no override. ---
----@return Maybe<String>
+---@return string?
 function itemDrop.overrideMode() end
 
 --- Sets the mode override. Can be Intangible, Available, Taken, and Dead. If no mode is specified, clears the mode override. ---
----@param overrideMode String
+---@param overrideMode string
 ---@return void
 function itemDrop.setOverrideMode(overrideMode) end

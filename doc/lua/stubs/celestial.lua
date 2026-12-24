@@ -87,7 +87,7 @@ function celestial.clusterSize(planet) end
 
 --- Returns a list of ores available on the specified planet. ---
 ---@param planet CelestialCoordinate
----@return List<String>
+---@return string[]
 function celestial.planetOres(planet) end
 
 --- Returns the position of the specified location in the *current system*. ---
@@ -101,7 +101,7 @@ function celestial.systemPosition(location) end
 function celestial.orbitPosition(orbit) end
 
 --- Returns a list of the Uuids for objects in the current system. ---
----@return List<Uuid>
+---@return Uuid[]
 function celestial.systemObjects() end
 
 --- Returns the type of the specified object. ---
@@ -111,7 +111,7 @@ function celestial.objectType(uuid) end
 
 --- Returns the parameters for the specified object. ---
 ---@param uuid Uuid
----@return Json
+---@return JsonValue
 function celestial.objectParameters(uuid) end
 
 --- Returns the warp action world ID for the specified object. ---
@@ -121,29 +121,29 @@ function celestial.objectWarpActionWorld(uuid) end
 
 --- Returns the orbit of the specified object, if any. ---
 ---@param uuid Uuid
----@return Json
+---@return JsonValue?
 function celestial.objectOrbit(uuid) end
 
 --- Returns the position of the specified object, if any. ---
 ---@param uuid Uuid
----@return Maybe<Vec2F>
+---@return Vec2F?
 function celestial.objectPosition(uuid) end
 
 --- Returns the configuration of the specified object type. ---
 ---@param typeName string
----@return Json
+---@return JsonValue
 function celestial.objectTypeConfig(typeName) end
 
 --- Spawns an object of typeName at position. Optionally with the specified UUID and parameters. If no position is specified, one is automatically chosen in a spawnable range. Objects are limited to be spawned outside a distance of  `/systemworld.config:clientSpawnObjectPadding` from any planet surface (including moons), star surface, planetary orbit (including moons), or permanent objects orbits, and at most within `clientSpawnObjectPadding` from the outermost orbit. ---
 ---@param typeName string
 ---@param position Vec2F
 ---@param uuid Uuid
----@param parameters Json
+---@param parameters JsonValue
 ---@return Uuid
 function celestial.systemSpawnObject(typeName, position, uuid, parameters) end
 
 --- Returns a list of the player ships in the current system. ---
----@return List<Uuid>
+---@return Uuid[]
 function celestial.playerShips() end
 
 --- Returns the position of the specified player ship. ---
@@ -153,28 +153,28 @@ function celestial.playerShipPosition(uuid) end
 
 --- Returns definitively whether the coordinate has orbiting children. `nil` return means the coordinate is not loaded. ---
 ---@param coordinate CelestialCoordinate
----@return Maybe<bool>
+---@return bool?
 function celestial.hasChildren(coordinate) end
 
 --- Returns the children for the specified celestial coordinate. For systems, return planets, for planets, return moons. ---
 ---@param coordinate CelestialCoordinate
----@return List<CelestialCoordinate>
+---@return CelestialCoordinate[]
 function celestial.children(coordinate) end
 
 --- Returns the child orbits for the specified celestial coordinate. ---
 ---@param coordinate CelestialCoordinate
----@return List<int>
+---@return int[]
 function celestial.childOrbits(coordinate) end
 
 --- Returns a list of systems in the given region. If includedTypes is specified, this will return only systems whose typeName parameter is included in the set. This scans for systems asynchronously, meaning it may not return all systems if they have not been generated or sent to the client. Use `scanRegionFullyLoaded` to see if this is the case. ---
 ---@param region RectI
----@param includedTypes Set<String>
----@return List<CelestialCoordinate>
+---@param includedTypes string[]
+---@return CelestialCoordinate[]
 function celestial.scanSystems(region, includedTypes) end
 
 --- Returns the constellation lines for the specified universe region. ---
 ---@param region RectI
----@return List<pair<Vec2I, Vec2I>>
+---@return [Vec2I, Vec2I][]
 function celestial.scanConstellationLines(region) end
 
 --- Returns whether the specified universe region has been fully loaded. ---
@@ -184,21 +184,21 @@ function celestial.scanRegionFullyLoaded(region) end
 
 --- Returns the images with scales for the central body (star) for the specified system coordinate. ---
 ---@param system CelestialCoordinate
----@return List<pair<String, float>>
+---@return [string, float][]
 function celestial.centralBodyImages(system) end
 
 --- Returns the smallImages with scales for the specified planet or moon. ---
 ---@param coordinate CelestialCoordinate
----@return List<pair<String, float>>
+---@return [string, float][]
 function celestial.planetaryObjectImages(coordinate) end
 
 --- Returns the generated world images with scales for the specified planet or moon. ---
 ---@param coordinate CelestialCoordinate
----@return List<pair<String, float>>
+---@return [string, float][]
 function celestial.worldImages(coordinate) end
 
 --- Returns the star image for the specified system. Requires a twinkle time to provide the correct image frame.
 ---@param system CelestialCoordinate
 ---@param twinkleTime number
----@return List<pair<String, float>>
+---@return [string, float][]
 function celestial.starImages(system, twinkleTime) end

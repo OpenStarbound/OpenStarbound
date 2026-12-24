@@ -14,8 +14,8 @@ function pane.dismiss() end
 
 --- Plays the specified sound asset, optionally looping the specified number of times or at the specified volume. ---
 ---@param sound string
----@param loops number
----@param volume number
+---@param loops number?
+---@param volume number?
 ---@return void
 function pane.playSound(sound, loops, volume) end
 
@@ -36,7 +36,7 @@ function pane.setTitle(title, subtitle) end
 function pane.setTitleIcon(image) end
 
 --- Creates a new widget with the specified config and adds it to the pane, optionally with the specified name. ---
----@param widgetConfig Json
+---@param widgetConfig JsonValue
 ---@param widgetName string
 ---@return void
 function pane.addWidget(widgetConfig, widgetName) end

@@ -1,0 +1,3 @@
+---@class Song
+---@field resource string path to the song resource
+---@field abc string the ABC notation of the song
