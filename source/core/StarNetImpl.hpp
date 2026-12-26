@@ -44,24 +44,17 @@ static WindowsSocketInitializer g_windowsSocketInitializer;
 
 inline String netErrorString() {
 #ifdef STAR_SYSTEM_WINDOWS
-  LPWSTR lpMsgBuf = NULL;
   int error = WSAGetLastError();
+  LPWSTR buffer = nullptr;
 
-  FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM
-              | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK,
-      NULL,
-      error,
-      MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), // Default language
-      (LPTSTR)&lpMsgBuf,
-      0,
-      NULL);
+  if (!FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM
+          | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK,
+          nullptr, error, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+          reinterpret_cast<LPWSTR>(&buffer), 0, nullptr))
+    return strf("{}", error);
 
-  String result = strf("{} - {}", error, utf16ToString(lpMsgBuf));
-
-  if (lpMsgBuf != NULL)
-    LocalFree(lpMsgBuf);
-
-  return result;
+  unique_ptr<WCHAR, decltype(&LocalFree)> message(buffer, &LocalFree);
+  return strf("{} - {}", error, utf16ToString(message.get()));
 #else
   return strf("{} - {}", errno, strerror(errno));
 #endif
