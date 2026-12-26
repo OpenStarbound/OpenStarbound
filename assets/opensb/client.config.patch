@@ -10,6 +10,23 @@
     "scissor" : false,
     "letterbox" : false
   },
+  "speciesIntroCinematic" : {
+    "default":""
+  },
+  "speciesWarpCinematic" : {
+    "default":""
+  },
+  "speciesDeployCinematic" : {
+    "default":""
+  },
+  "speciesRespawnCinematic" : {
+    "default":{
+      "casual":"",
+      "survival":"",
+      "hardcore":""
+    }
+  },
+  
   "postProcessLayers": [],
   "postProcessGroups": {},
   
