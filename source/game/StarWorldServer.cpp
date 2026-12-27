@@ -1726,7 +1726,7 @@ size_t WorldServer::setTileProtection(List<DungeonId> const& dungeonIds, bool is
       }
     }
 
-  if (updates.empty())
+  if (updates.empty() && permissionUpdates.empty())
     return 0;
 
   for (auto const& pair : m_clientInfo) {
@@ -1738,7 +1738,7 @@ size_t WorldServer::setTileProtection(List<DungeonId> const& dungeonIds, bool is
   auto newDungeonIds = m_protectedDungeonIds.values();
   sort(newDungeonIds);
   Logger::info("Protected dungeonIds for world set to {}", newDungeonIds);
-  return updates.size();
+  return updates.size()+permissionUpdates.size();
 }
 
 void WorldServer::setTileProtectionEnabled(bool enabled) {
