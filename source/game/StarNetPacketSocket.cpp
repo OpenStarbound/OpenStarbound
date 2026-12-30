@@ -96,12 +96,17 @@ void LocalPacketSocket::sendPackets(List<PacketPtr> packets) {
 #ifdef STAR_DEBUG
     // Test serialization if STAR_DEBUG is enabled
     DataStreamBuffer buffer;
+    auto rules = netRules();
     for (auto inPacket : take(packets)) {
       buffer.clear();
-      inPacket->write(buffer);
+      buffer.setStreamCompatibilityVersion(rules);
+      inPacket->write(buffer, rules);
       auto outPacket = createPacket(inPacket->type());
+      outPacket->setCompressionMode(inPacket->compressionMode());
       buffer.seek(0);
-      outPacket->read(buffer);
+      DataStreamExternalBuffer readBuffer(buffer);
+      readBuffer.setStreamCompatibilityVersion(rules);
+      outPacket->read(readBuffer, rules);
       packets.append(outPacket);
     }
 #endif
