@@ -1,7 +1,7 @@
 Open Source Software used in Starbound and Accompanying Utilities
 =================================================================
 
-[The Lua Scripting Language](www.lua.org)
+[The Lua Scripting Language](https://www.lua.org)
 -----------------------------------------
 > The MIT License (MIT)
 > Copyright (C) 1994-2015 Lua.org, PUC-Rio.
@@ -134,7 +134,7 @@ Open Source Software used in Starbound and Accompanying Utilities
 > source code in a product, acknowledgment is not required but would be
 > appreciated.
 
-[zlib compresison library](www.xiph.org)
+[zlib compresison library](https://www.xiph.org)
 ---------------------------------------------------------
 > Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
 >
@@ -157,7 +157,7 @@ Open Source Software used in Starbound and Accompanying Utilities
 > Jean-loup Gailly        Mark Adler
 > jloup@gzip.org          madler@alumni.caltech.edu
 
-[libogg and libvorbis multimedia libraries](www.xiph.org)
+[libogg and libvorbis multimedia libraries](https://www.xiph.org)
 ---------------------------------------------------------
 > Copyright (c) 2002-2015 Xiph.org Foundation
 >
@@ -188,7 +188,7 @@ Open Source Software used in Starbound and Accompanying Utilities
 > (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 > OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-[FreeType Font Engine](www.freetype.org)
+[FreeType Font Engine](https://www.freetype.org)
 ----------------------------------------
 > Portions of this software are copyright © 2015 The FreeType
 > Project (www.freetype.org).  All rights reserved.
@@ -219,7 +219,7 @@ Open Source Software used in Starbound and Accompanying Utilities
 > OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
 > ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-[The xxHash algorithm implementation by Yann Collet](github.com/Cyan4973/xxHash)
+[The xxHash algorithm implementation by Yann Collet](https://github.com/Cyan4973/xxHash)
 --------------------------------------------------------------------------------
 > Copyright (c) 2012-2014, Yann Collet
 > All rights reserved.
@@ -245,7 +245,7 @@ Open Source Software used in Starbound and Accompanying Utilities
 > (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 > SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-[Modified Tinyformat library by Chris Foster](github.com/c42f/tinyformat)
+[Modified Tinyformat library by Chris Foster](https://github.com/c42f/tinyformat)
 -------------------------------------------------------------------------
 > Copyright (C) 2011, Chris Foster [chris42f (at) gmail (d0t) com]
 >
@@ -308,7 +308,7 @@ Open Source Software used in Starbound and Accompanying Utilities
 Open Source Software used by the Mod Upoading Tool
 ==================================================
 
-[Qt GUI Toolkit](www.qt.io)
+[Qt GUI Toolkit](https://www.qt.io)
 ---------------------------
 >                   GNU LESSER GENERAL PUBLIC LICENSE
 >                        Version 2.1, February 1999
